@@ -1,0 +1,64 @@
+{
+  "$schema": "https://raw.githubusercontent.com/pewplay/pewplay/main/schema/game.schema.json",
+  "title": "Tank Duel",
+  "description": "Drive a tank through walled arenas, bounce shells off walls and blast the enemy tank in a best-of-five duel. Free action game in your browser.",
+  "about": "Tank Duel is a top-down action game for one player against a computer-controlled tank. Each round takes place in a small arena of stone walls and wooden crates, with your green tank on one side and the enemy's on the other. The first tank to destroy the other three times takes the round, and the first to win three rounds wins the duel.\n\nShells travel fast and bounce once off stone walls before exploding, which opens up clever bank shots around corners and makes careless shooting dangerous for yourself as well. Wooden crates block shells but break when hit, so cover does not last forever. Each tank can take three hits, shown by the bar above it.\n\nThe arenas change from round to round: open desert, a grassy field with central bunkers, and a maze of stone pillars. Choose a rookie opponent that aims slowly, a veteran that hunts you through the maze, or an ace that fires with deadly precision.",
+  "howToPlay": "Drive with the arrow keys or WASD: up and down move, left and right rotate the tank. Aim the turret with the mouse and click to fire, or press Space to fire straight ahead. On phones, use the stick on the left and the Fire button, or tap the arena to shoot at that spot.",
+  "controls": [
+    {
+      "input": "↑ ↓ / W S",
+      "action": "Drive forwards or backwards"
+    },
+    {
+      "input": "← → / A D",
+      "action": "Rotate the tank"
+    },
+    {
+      "input": "Mouse + click / Space",
+      "action": "Aim and fire"
+    },
+    {
+      "input": "Stick + Fire button",
+      "action": "Drive and shoot on touch screens"
+    }
+  ],
+  "tips": [
+    "Bank shots off walls can hit an enemy hiding behind cover.",
+    "Never fire straight into a nearby wall: the shell can bounce back at you.",
+    "Break crates to open a new line of fire.",
+    "Keep moving sideways when the enemy has a clear shot."
+  ],
+  "faq": [
+    {
+      "question": "Is Tank Duel free to play?",
+      "answer": "Yes. Tank Duel is free and runs in your browser, with no download or account."
+    },
+    {
+      "question": "How many hits does a tank take?",
+      "answer": "Three. The small bar above a damaged tank shows how many hits it has left."
+    },
+    {
+      "question": "Can my own shells hurt me?",
+      "answer": "Yes, after they bounce off a wall. Be careful when firing at close range."
+    }
+  ],
+  "category": "Action",
+  "tags": [
+    "tank duel",
+    "tanks",
+    "shooter",
+    "arena",
+    "action"
+  ],
+  "author": "PewPlay",
+  "playMode": "SinglePlayer",
+  "orientation": "landscape",
+  "cover": "cover.jpg",
+  "screenshots": [
+    "screenshots/1.jpg",
+    "screenshots/2.jpg",
+    "screenshots/3.jpg"
+  ],
+  "added": "2026-12-01",
+  "draft": false
+}

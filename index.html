@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tank Duel</title>
+  <link rel="stylesheet" href="style.css">
+  <style>:root { --bg: #2a2418; --accent: #8bd450; }</style>
+</head>
+<body>
+  <main id="game-container">
+    <canvas id="game" aria-label="Tank Duel game area"></canvas>
+
+    <div class="topbar">
+      <button id="pause-btn" class="icon-btn" type="button" aria-label="Pause"></button>
+      <button id="mute-btn" class="icon-btn" type="button" aria-label="Mute"></button>
+    </div>
+
+    <!-- Menu / pausa / fine partita -->
+    <div id="overlay" class="overlay">
+      <div class="overlay-content">
+        <h1 id="overlay-title"></h1>
+        <p id="overlay-text"></p>
+        <div id="overlay-choices"></div>
+        <div id="overlay-buttons"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Percorsi SEMPRE relativi: il gioco viene pubblicato in /<nome-repo>/play/ -->
+  <script>window.PP_INFO = {"howToPlay": "Drive with the arrow keys or WASD: up and down move, left and right rotate the tank. Aim the turret with the mouse and click to fire, or press Space to fire straight ahead. On phones, use the stick on the left and the Fire button, or tap the arena to shoot at that spot.", "controls": [{"input": "↑ ↓ / W S", "action": "Drive forwards or backwards"}, {"input": "← → / A D", "action": "Rotate the tank"}, {"input": "Mouse + click / Space", "action": "Aim and fire"}, {"input": "Stick + Fire button", "action": "Drive and shoot on touch screens"}], "tips": ["Bank shots off walls can hit an enemy hiding behind cover.", "Never fire straight into a nearby wall: the shell can bounce back at you.", "Break crates to open a new line of fire.", "Keep moving sideways when the enemy has a clear shot."]};</script>
+  <script src="kit.js"></script>
+  <script src="art.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
