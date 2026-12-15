@@ -1,2 +1,27 @@
-# tank-duel
-Drive a tank through walled arenas, bounce shells off walls and blast the enemy tank in a best-of-five duel. Free action game in your browser.
+# Tank Duel
+
+▶ **[Play Tank Duel on PewPlay](https://www.pewplay.com/tank-duel/)** — free, in your browser, no download.
+
+Drive a tank through walled arenas, bounce shells off walls and blast the rival tank, solo or against a friend online. Free browser game.
+
+## How to play
+
+Drive with the arrow keys or W A S D: up and down move, left and right rotate the tank. Aim the turret with the mouse and click to fire, or press Space to fire straight ahead. On phones, use the stick and the Fire button, or tap the arena to shoot at that spot. In 2 players, Player 1 uses W A S D with F to fire and Q/E for the turret, Player 2 uses the arrow keys with Enter to fire and comma/period for the turret.
+
+| Input | Action |
+|---|---|
+| ↑ ↓ / W S | Drive forwards or backwards |
+| ← → / A D | Rotate the tank |
+| Mouse + click / Space | Aim the turret and fire |
+| Stick + Fire button | Drive and shoot on touch screens |
+| 2 players: W A S D + F · arrows + Enter | Player 1 and Player 2 drive and fire |
+| Esc / P | Pause |
+
+## Run it locally
+
+No build step: open `index.html` in a browser, or serve the folder with any static server.
+
+## License
+
+Made by [PewPlay](https://www.pewplay.com). Code under [MIT](LICENSE), artwork, sounds and texts under [CC BY 4.0](LICENSE-ASSETS).
+You can reuse it, also commercially, as long as you credit PewPlay: see [CREDITS.md](CREDITS.md).
