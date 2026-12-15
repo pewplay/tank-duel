@@ -1,36 +1,100 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2a2418">
   <title>Tank Duel</title>
+  <script src="ui/pewplay-theme.js"></script>
+  <link rel="stylesheet" href="ui/pewplay-ui.css">
   <link rel="stylesheet" href="style.css">
-  <style>:root { --bg: #2a2418; --accent: #8bd450; }</style>
 </head>
 <body>
-  <main id="game-container">
-    <canvas id="game" aria-label="Tank Duel game area"></canvas>
-
-    <div class="topbar">
-      <button id="pause-btn" class="icon-btn" type="button" aria-label="Pause"></button>
-      <button id="mute-btn" class="icon-btn" type="button" aria-label="Mute"></button>
+  <main id="app">
+    <div id="hud" class="hidden">
+      <span id="hud-mode" class="chip"></span>
+      <span id="hud-score" class="chip" aria-live="polite"></span>
+      <span id="ping" class="chip hidden"></span>
     </div>
-
-    <!-- Menu / pausa / fine partita -->
-    <div id="overlay" class="overlay">
-      <div class="overlay-content">
-        <h1 id="overlay-title"></h1>
-        <p id="overlay-text"></p>
-        <div id="overlay-choices"></div>
-        <div id="overlay-buttons"></div>
+    <div id="stage" class="hidden">
+      <canvas id="game" role="img" aria-label="Tank Duel arena: two tanks among stone walls and wooden crates, shells bounce once off walls"></canvas>
+    </div>
+    <div id="touch" class="hidden">
+      <div class="pad" id="pad-p1">
+        <span class="pad-label" id="pad-p1-label">You</span>
+        <div class="stick" id="stick-p1" aria-hidden="true"><div class="knob"></div></div>
+        <button class="fire-btn p1" id="fire-p1" type="button" aria-label="Fire">Fire</button>
+      </div>
+      <div class="pad" id="pad-p2">
+        <button class="fire-btn p2" id="fire-p2" type="button" aria-label="Player 2 fire">Fire</button>
+        <div class="stick" id="stick-p2" aria-hidden="true"><div class="knob"></div></div>
+        <span class="pad-label">Player 2</span>
+      </div>
+    </div>
+    <div class="topbar">
+      <button id="btn-pause" class="pp-iconbtn" type="button" aria-label="Pause">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>
+      </button>
+      <button id="btn-sound" class="pp-iconbtn" type="button" aria-label="Sound on" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <section id="start" class="pp-start" aria-labelledby="start-title">
+      <div class="pp-start-inner">
+        <header class="pp-start-head">
+          <svg class="pp-icon" viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" rx="14" fill="#3a3220"/><rect x="7" y="30" width="20" height="7" rx="3" fill="#2a2a2e"/><rect x="7" y="15" width="20" height="7" rx="3" fill="#2a2a2e"/><rect x="9" y="19" width="16" height="14" rx="3" fill="#6aa84f"/><circle cx="17" cy="26" r="5" fill="#4c7a38"/><rect x="20" y="24.4" width="15" height="3.2" rx="1.6" fill="#3a3a40"/><circle cx="43" cy="26" r="3" fill="#ffd27a"/></svg>
+          <div>
+            <h1 id="start-title" class="pp-start-title">Tank Duel</h1>
+            <p class="pp-start-lead">Drive a tank through walled arenas. Shells bounce once off stone — bank them around corners. First to 3 rounds.</p>
+          </div>
+        </header>
+        <div class="pp-modes">
+          <article class="pp-mode">
+            <svg class="pp-mode-art" viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" fill="#c9ad7a"/><rect x="62" y="8" width="12" height="30" fill="#7a746a"/><rect x="62" y="52" width="12" height="30" fill="#7a746a"/><rect x="86" y="34" width="16" height="16" fill="#b8813f"/><path d="M86 34l16 16M102 34L86 50" stroke="#5a3412" stroke-width="2"/><g><rect x="14" y="34" width="26" height="8" rx="3" fill="#2a2a2e"/><rect x="14" y="50" width="26" height="8" rx="3" fill="#2a2a2e"/><rect x="16" y="38" width="22" height="16" rx="3" fill="#6aa84f"/><circle cx="27" cy="46" r="6" fill="#4c7a38"/><rect x="31" y="44.4" width="18" height="3.2" rx="1.6" fill="#3a3a40"/></g><g><rect x="120" y="34" width="26" height="8" rx="3" fill="#2a2a2e"/><rect x="120" y="50" width="26" height="8" rx="3" fill="#2a2a2e"/><rect x="122" y="38" width="22" height="16" rx="3" fill="#c0603a"/><circle cx="133" cy="46" r="6" fill="#8f4527"/><rect x="111" y="44.4" width="18" height="3.2" rx="1.6" fill="#3a3a40"/></g><circle cx="58" cy="46" r="3.4" fill="#3a3a40"/></svg>
+            <h2 class="pp-mode-title">vs Computer</h2>
+            <p class="pp-mode-text">Face a rookie, a veteran hunter, or an ace that uses bank shots.</p>
+            <div class="pp-seg" role="group" aria-label="Enemy level">
+              <button class="seg-btn lvl" type="button" data-level="0">Rookie</button>
+              <button class="seg-btn lvl" type="button" data-level="1">Veteran</button>
+              <button class="seg-btn lvl" type="button" data-level="2">Ace</button>
+            </div>
+            <button id="btn-cpu" class="pp-btn primary" type="button">Play</button>
+          </article>
+          <article class="pp-mode">
+            <svg class="pp-mode-art" viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" fill="#6c8f47"/><rect x="70" y="0" width="20" height="26" fill="#7a746a"/><rect x="70" y="64" width="20" height="26" fill="#7a746a"/><rect x="72" y="37" width="16" height="16" fill="#b8813f"/><path d="M72 37l16 16M88 37L72 53" stroke="#5a3412" stroke-width="2"/><g><rect x="16" y="14" width="26" height="8" rx="3" fill="#2a2a2e"/><rect x="16" y="30" width="26" height="8" rx="3" fill="#2a2a2e"/><rect x="18" y="18" width="22" height="16" rx="3" fill="#6aa84f"/><circle cx="29" cy="26" r="6" fill="#4c7a38"/><rect x="33" y="24.4" width="18" height="3.2" rx="1.6" fill="#3a3a40"/><circle cx="16" cy="76" r="9" fill="#161622"/><text x="16" y="79.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" font-weight="800" fill="#fff">1</text></g><g><rect x="118" y="48" width="26" height="8" rx="3" fill="#2a2a2e"/><rect x="118" y="64" width="26" height="8" rx="3" fill="#2a2a2e"/><rect x="120" y="52" width="22" height="16" rx="3" fill="#c0603a"/><circle cx="131" cy="60" r="6" fill="#8f4527"/><rect x="109" y="58.4" width="18" height="3.2" rx="1.6" fill="#3a3a40"/><circle cx="144" cy="16" r="9" fill="#161622"/><text x="144" y="19.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" font-weight="800" fill="#fff">2</text></g></svg>
+            <h2 class="pp-mode-title">2 players</h2>
+            <p class="pp-mode-text">One screen. Player 1 W A S D + F, Player 2 arrows + Enter — or the sticks.</p>
+            <button id="btn-duo" class="pp-btn primary" type="button">Play</button>
+          </article>
+          <article class="pp-mode">
+            <svg class="pp-mode-art" viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" fill="#4f4a44"/><rect x="34" y="10" width="14" height="14" fill="#7a746a"/><rect x="112" y="10" width="14" height="14" fill="#7a746a"/><rect x="34" y="66" width="14" height="14" fill="#7a746a"/><rect x="112" y="66" width="14" height="14" fill="#7a746a"/><g><rect x="14" y="36" width="26" height="8" rx="3" fill="#2a2a2e"/><rect x="14" y="52" width="26" height="8" rx="3" fill="#2a2a2e"/><rect x="16" y="40" width="22" height="16" rx="3" fill="#6aa84f"/><circle cx="27" cy="48" r="6" fill="#4c7a38"/><rect x="31" y="46.4" width="18" height="3.2" rx="1.6" fill="#3a3a40"/></g><g><rect x="120" y="36" width="26" height="8" rx="3" fill="#2a2a2e"/><rect x="120" y="52" width="26" height="8" rx="3" fill="#2a2a2e"/><rect x="122" y="40" width="22" height="16" rx="3" fill="#c0603a"/><circle cx="133" cy="48" r="6" fill="#8f4527"/><rect x="111" y="46.4" width="18" height="3.2" rx="1.6" fill="#3a3a40"/></g><path d="M66 78a20 20 0 0 1 28 0M71 84a12 12 0 0 1 18 0" fill="none" stroke="#a78bfa" stroke-width="3" stroke-linecap="round"/></svg>
+            <h2 class="pp-mode-title">Online</h2>
+            <p class="pp-mode-text">Duel a friend with a code, or join a quick match.</p>
+            <button id="btn-online" class="pp-btn primary" type="button">Play online</button>
+          </article>
+        </div>
+        <p id="record" class="pp-start-foot"></p>
+      </div>
+    </section>
+    <div id="overlay" class="pp-overlay hidden">
+      <div class="pp-panel" role="dialog" aria-labelledby="ov-name">
+        <div class="pp-head">
+          <svg class="pp-icon" viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" rx="14" fill="#3a3220"/><rect x="7" y="30" width="20" height="7" rx="3" fill="#2a2a2e"/><rect x="7" y="15" width="20" height="7" rx="3" fill="#2a2a2e"/><rect x="9" y="19" width="16" height="14" rx="3" fill="#6aa84f"/><circle cx="17" cy="26" r="5" fill="#4c7a38"/><rect x="20" y="24.4" width="15" height="3.2" rx="1.6" fill="#3a3a40"/><circle cx="43" cy="26" r="3" fill="#ffd27a"/></svg>
+          <div id="ov-title" class="pp-eyebrow"></div>
+          <h1 id="ov-name" class="pp-title">Tank Duel</h1>
+        </div>
+        <p id="ov-text" class="pp-text"></p>
+        <div id="actions" class="pp-actions">
+          <button id="ov-primary" class="pp-btn primary" type="button">Resume</button>
+          <button id="ov-secondary" class="pp-btn" type="button">Main menu</button>
+        </div>
       </div>
     </div>
   </main>
-
-  <!-- Percorsi SEMPRE relativi: il gioco viene pubblicato in /<nome-repo>/play/ -->
-  <script>window.PP_INFO = {"howToPlay": "Drive with the arrow keys or WASD: up and down move, left and right rotate the tank. Aim the turret with the mouse and click to fire, or press Space to fire straight ahead. On phones, use the stick on the left and the Fire button, or tap the arena to shoot at that spot.", "controls": [{"input": "↑ ↓ / W S", "action": "Drive forwards or backwards"}, {"input": "← → / A D", "action": "Rotate the tank"}, {"input": "Mouse + click / Space", "action": "Aim and fire"}, {"input": "Stick + Fire button", "action": "Drive and shoot on touch screens"}], "tips": ["Bank shots off walls can hit an enemy hiding behind cover.", "Never fire straight into a nearby wall: the shell can bounce back at you.", "Break crates to open a new line of fire.", "Keep moving sideways when the enemy has a clear shot."]};</script>
-  <script src="kit.js"></script>
-  <script src="art.js"></script>
+  <script src="multiplayer/firebase-config.js"></script>
+  <script src="multiplayer/pewplay-mp.js"></script>
+  <script src="multiplayer/pewplay-lobby.js"></script>
+  <script src="multiplayer/pewplay-net.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
