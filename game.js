@@ -46,7 +46,6 @@
   var LEVELS = ['Rookie', 'Veteran', 'Ace'];
   var CPU_CD = [1.4, 0.9, 0.7], HUMAN_CD = 0.45;
   var COL = ['#5d9c46', '#c0603a'], COL_D = ['#3f7030', '#8f4527'];
-  var GLYPH = ['●', '■']; // round badge / square badge, never colour alone
   var MAPS = [
     ['########################', '#......................#', '#......................#', '#....###...cc...#......#', '#...............###....#', '#...c..c........c......#', '#.........#..#.........#', '#..#....#c#..#.#....#..#', '#..#....#.#..#c#....#..#', '#.........#..#.........#', '#......c........c..c...#', '#....###...............#', '#......#...cc...###....#', '#......................#', '#......................#', '########################'],
     ['########################', '#......................#', '#..........##..........#', '#...##.....##....c##...#', '#...##..c..##..c..##...#', '#..........##....c.....#', '#......................#', '#..c..####.c..####..c..#', '#..c..####..c.####..c..#', '#......................#', '#.....c....##..........#', '#...##..c..##..c..##...#', '#...##c....##.....##...#', '#..........##..........#', '#......................#', '########################'],
@@ -131,6 +130,19 @@
     { on: false, dx: 0, dy: 0, id: null, fire: false },
     { on: false, dx: 0, dy: 0, id: null, fire: false }
   ];
+  /* turret aim sticks (touch): drag direction = turret direction.
+   * ang stays after release so the turret keeps its heading and the
+   * move stick never forces it. Index = local player slot, like sticks. */
+  var aimSticks = [
+    { on: false, id: null, cx: 0, cy: 0, dx: 0, dy: 0, ang: null, fromFire: false, t0: 0 },
+    { on: false, id: null, cx: 0, cy: 0, dx: 0, dy: 0, ang: null, fromFire: false, t0: 0 }
+  ];
+  /* touch controls only for touch/coarse pointers; a mouse hides them */
+  var touchUI = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  function setTouchUI(on) {
+    touchUI = !!on;
+    document.body.classList.toggle('touch-ui', touchUI);
+  }
 
   function names() {
     if (mode === 'duo') return ['Player 1', 'Player 2'];
@@ -139,7 +151,7 @@
   }
   function scoreLine() {
     var nm = names();
-    return GLYPH[0] + ' ' + nm[0] + ' ' + wins[0] + ' – ' + wins[1] + ' ' + GLYPH[1] + ' ' + nm[1] + ' · Round ' + round;
+    return nm[0] + ' ' + wins[0] + ' – ' + wins[1] + ' ' + nm[1] + ' · Round ' + round;
   }
   function makeTank(i, y) {
     return {
@@ -157,6 +169,7 @@
     var y0 = spawnY ? spawnY[0] : 7.5 + (rng() < 0.5 ? 0 : 1);
     var y1 = spawnY ? spawnY[1] : 7.5 + (rng() < 0.5 ? 0 : 1);
     cam.init = false;
+    aimSticks.forEach(function (st) { st.ang = null; });
     tanks = [makeTank(0, y0), makeTank(1, y1)];
     shells = []; predShells = []; tracks = []; parts = [];
     msg = ''; msgSub = ''; roundT = 0; acc = 0;
@@ -286,6 +299,7 @@
       inp.stick = true; inp.sx = st.dx; inp.sy = st.dy;
     }
     if (st.fire) inp.fire = true;
+    if (aimSticks[i].ang != null) inp.taTouch = aimSticks[i].ang;
     if (mode === 'duo') {
       if (i === 0) {
         if (keys.KeyW) inp.mv = 1;
@@ -294,6 +308,7 @@
         if (keys.KeyD) inp.rot = 1;
         if (keys.KeyQ) inp.turret = -1;
         if (keys.KeyE) inp.turret = 1;
+        if (inp.turret) { aimSticks[i].ang = null; inp.taTouch = null; }
         if (keys.KeyF) inp.fire = true;
       } else {
         if (keys.ArrowUp) inp.mv = 1;
@@ -302,6 +317,7 @@
         if (keys.ArrowRight) inp.rot = 1;
         if (keys.Comma) inp.turret = -1;
         if (keys.Period) inp.turret = 1;
+        if (inp.turret) { aimSticks[i].ang = null; inp.taTouch = null; }
         if (keys.Enter) inp.fire = true;
       }
     } else {
@@ -327,7 +343,9 @@
     t.a += da;
     t.vx = 0; t.vy = 0;
     drive(t, mv * 2.6 * dt, dt);
-    if (mode === 'duo') {
+    if (inp.taTouch != null && isFinite(inp.taTouch)) {
+      t.ta = inp.taTouch;         // touch aim stick: exact turret heading
+    } else if (mode === 'duo') {
       t.ta += da + (inp.turret || 0) * 3 * dt;
     } else if (inp.ta != null && isFinite(inp.ta)) {
       t.ta = inp.ta;               // remote guest turret, sent as angle
@@ -581,7 +599,8 @@
       inp: {
         mv: inp.mv, rot: inp.rot, stick: inp.stick,
         sx: Math.round(inp.sx), sy: Math.round(inp.sy),
-        ta: t ? r3(aim ? Math.atan2(aim.y - t.y, aim.x - t.x) : t.ta) : 0
+        ta: t ? r3(aimSticks[0].ang != null ? aimSticks[0].ang
+          : aim ? Math.atan2(aim.y - t.y, aim.x - t.x) : t.ta) : 0
       }
     };
   }
@@ -953,7 +972,7 @@
     }
     /* aim dots for the mouse turret */
     var myIdx = myTankIdx();
-    if (aim && mode !== 'duo' && phase === 'run' && tanks[myIdx] && tanks[myIdx].hp > 0) {
+    if ((aim || aimSticks[0].ang != null) && mode !== 'duo' && phase === 'run' && tanks[myIdx] && tanks[myIdx].hp > 0) {
       var mp = drawPos(myIdx), mt = tanks[myIdx];
       ctx.fillStyle = 'rgba(255,255,255,.55)';
       for (var k = 1; k <= 3; k++) {
@@ -991,6 +1010,7 @@
     if (phase === 'count') {
       banner('Round ' + round,
         mode === 'duo' ? 'Player 1 W A S D + F · Player 2 arrows + Enter'
+          : touchUI ? 'Left stick drives · drag on the right to aim the turret'
           : 'Drive with arrows or W A S D, aim with the mouse');
     } else if (phase === 'roundover' && msg) {
       banner(msg, msgSub);
@@ -1016,34 +1036,54 @@
   var minimap = $('minimap'), mctx = minimap ? minimap.getContext('2d') : null;
   function drawMinimap() {
     if (!mctx || !grid) return;
-    var W = minimap.width, H = minimap.height, t = W / GW;
+    var W = minimap.width, H = minimap.height;   // 2x backing store
+    var pad = 16;                                // inner margin, px
+    var iw = W - pad * 2, ih = H - pad * 2;
+    var t = Math.min(iw / GW, ih / GH);
+    var ox = (W - t * GW) / 2, oy = (H - t * GH) / 2;
     mctx.clearRect(0, 0, W, H);
+    /* panel with a complete rounded border, drawn inside the canvas */
+    mctx.beginPath();
+    if (mctx.roundRect) mctx.roundRect(2, 2, W - 4, H - 4, 22); else mctx.rect(2, 2, W - 4, H - 4);
+    mctx.fillStyle = 'rgba(5,10,8,.66)';
+    mctx.fill();
+    mctx.strokeStyle = 'rgba(255,255,255,.28)';
+    mctx.lineWidth = 2;
+    mctx.stroke();
+    mctx.save();
+    mctx.beginPath();
+    if (mctx.roundRect) mctx.roundRect(ox, oy, t * GW, t * GH, 8); else mctx.rect(ox, oy, t * GW, t * GH);
+    mctx.clip();
+    mctx.fillStyle = 'rgba(70,104,54,.9)';
+    mctx.fillRect(ox, oy, t * GW, t * GH);
     for (var y = 0; y < GH; y++) for (var x = 0; x < GW; x++) {
       var ch = grid[y][x];
-      mctx.fillStyle = ch === '#' ? 'rgba(255,255,255,.34)'
-        : ch === 'c' ? 'rgba(201,141,71,.85)' : 'rgba(93,138,69,.5)';
-      mctx.fillRect(2 + x * t, 2 + y * t, t - 1, t - 1);
+      if (ch === '.') continue;
+      mctx.fillStyle = ch === '#' ? 'rgba(214,208,196,.88)' : 'rgba(201,141,71,.95)';
+      mctx.fillRect(ox + x * t + 0.75, oy + y * t + 0.75, t - 1.5, t - 1.5);
     }
-    /* camera view rectangle */
+    /* camera view rectangle, clamped inside the map */
     var vw = geo.w / geo.c, vh = geo.h / geo.c;
-    var rx = Math.max(2, 2 + (cam.x - vw / 2) * t), ry = Math.max(2, 2 + (cam.y - vh / 2) * t);
-    var rx2 = Math.min(W - 2, 2 + (cam.x + vw / 2) * t), ry2 = Math.min(H - 2, 2 + (cam.y + vh / 2) * t);
-    mctx.strokeStyle = 'rgba(255,255,255,.85)';
-    mctx.lineWidth = 1.6;
-    mctx.strokeRect(rx, ry, Math.max(4, rx2 - rx), Math.max(4, ry2 - ry));
+    var rx = ox + clamp(cam.x - vw / 2, 0, GW) * t;
+    var ry = oy + clamp(cam.y - vh / 2, 0, GH) * t;
+    var rx2 = ox + clamp(cam.x + vw / 2, 0, GW) * t;
+    var ry2 = oy + clamp(cam.y + vh / 2, 0, GH) * t;
+    mctx.strokeStyle = 'rgba(255,255,255,.9)';
+    mctx.lineWidth = 3;
+    mctx.strokeRect(rx + 1.5, ry + 1.5, Math.max(6, rx2 - rx - 3), Math.max(6, ry2 - ry - 3));
     tanks.forEach(function (tk) {
       if (tk.hp <= 0) return;
       var pos = drawPos(tk.i);
       mctx.fillStyle = tk.i === 0 ? '#57c84b' : '#f0713a';
       mctx.beginPath();
-      mctx.arc(2 + pos[0] * t, 2 + pos[1] * t, 3.4, 0, 7);
+      mctx.arc(ox + pos[0] * t, oy + pos[1] * t, 7, 0, 7);
       mctx.fill();
-      mctx.strokeStyle = 'rgba(0,0,0,.5)';
-      mctx.lineWidth = 1;
+      mctx.strokeStyle = '#ffffff';
+      mctx.lineWidth = 2.5;
       mctx.stroke();
     });
+    mctx.restore();
   }
-
   /* ---------- main loop: fixed-step simulation ---------- */
   var lastFrame = performance.now();
   function frame(now) {
@@ -1115,7 +1155,14 @@
   function hideOverlay() { overlay.classList.add('hidden'); }
   ovPrimary.addEventListener('click', function () { ovPrimary.blur(); if (primaryFn) primaryFn(); });
   ovSecondary.addEventListener('click', function () { ovSecondary.blur(); openMenu(); });
-  function updateHud() { $('hud-score').textContent = scoreLine(); }
+  function updateHud() {
+    var nm = names();
+    $('score-name-0').textContent = nm[0];
+    $('score-name-1').textContent = nm[1];
+    $('score-num-0').textContent = wins[0];
+    $('score-num-1').textContent = wins[1];
+    $('score-sub').textContent = 'Round ' + round + ' · First to ' + WIN_ROUNDS;
+  }
   var armorCache = '';
   function updateArmor() {
     if (!mode || !tanks.length) return;
@@ -1149,13 +1196,33 @@
     $('hud-mode').textContent = mode === 'cpu' ? 'vs Computer · ' + LEVELS[level]
       : mode === 'duo' ? '2 players' : 'Online duel';
     resize();
+    showAimHint();
+  }
+  var aimHintTimer = 0;
+  function showAimHint() {
+    var hint = $('aim-hint');
+    if (!hint) return;
+    hint.textContent = mode === 'duo'
+      ? 'Drag on FIRE to aim your turret'
+      : 'Drag on the right to aim the turret · hold FIRE to shoot';
+    hint.classList.toggle('hidden', !touchUI);
+    clearTimeout(aimHintTimer);
+    aimHintTimer = setTimeout(function () { hint.classList.add('hidden'); }, 5000);
+  }
+  function hideAimHint() {
+    clearTimeout(aimHintTimer);
+    var hint = $('aim-hint');
+    if (hint) hint.classList.add('hidden');
   }
   function openMenu() {
     leaveOnline();
     mode = null; phase = 'menu'; paused = false;
     keys = {}; mouseFire = false;
     sticks.forEach(function (s) { s.on = false; s.fire = false; });
+    aimSticks.forEach(function (s) { s.on = false; s.ang = null; });
     joyEls.forEach(function (el) { el.classList.remove('on'); });
+    aimEls.forEach(function (el) { el.classList.remove('on'); });
+    hideAimHint();
     hideOverlay();
     hudEl.classList.add('hidden');
     stageEl.classList.add('hidden');
@@ -1219,16 +1286,23 @@
     if (!t || t.hp <= 0) return;
     if (mode === 'online' && room && !room.isHost) {
       if (i === 1) {
-        if (aim) t.ta = Math.atan2(aim.y - t.y, aim.x - t.x);
+        if (aimSticks[0].ang != null) t.ta = aimSticks[0].ang;
+        else if (aim) t.ta = Math.atan2(aim.y - t.y, aim.x - t.x);
         guestFire();
       }
       return;
     }
-    if (mode !== 'duo' && i === 0 && aim) t.ta = Math.atan2(aim.y - t.y, aim.x - t.x);
+    if (mode === 'duo') {
+      if (aimSticks[i].ang != null) t.ta = aimSticks[i].ang;
+    } else if (i === 0) {
+      if (aimSticks[0].ang != null) t.ta = aimSticks[0].ang;
+      else if (aim) t.ta = Math.atan2(aim.y - t.y, aim.x - t.x);
+    }
     tryFire(t);
   }
   document.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
+    setTouchUI(false);
     if (e.code === 'Escape' || e.code === 'KeyP') {
       if (mode && phase !== 'menu') { e.preventDefault(); togglePause(); }
       return;
@@ -1289,13 +1363,78 @@
     joyEls[i].classList.remove('on');
     setKnob(i, 0, 0);
   }
+  /* floating aim stick: drag direction rotates the turret (the cannon).
+   * Solo/online it lives on the right half; in 2 players a second touch
+   * in your own half (or dragging on FIRE) aims your tank. */
+  var aimEls = [$('joy-aim-p1'), $('joy-aim-p2')];
+  function setAimKnob(i, dx, dy) {
+    var knob = aimEls[i].querySelector('.joy-knob');
+    knob.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
+  }
+  function startAim(i, e, fromFire, cx, cy) {
+    var st = aimSticks[i];
+    st.on = true; st.id = e.pointerId; st.fromFire = !!fromFire;
+    st.cx = cx != null ? cx : e.clientX;
+    st.cy = cy != null ? cy : e.clientY;
+    st.dx = e.clientX - st.cx; st.dy = e.clientY - st.cy;
+    st.t0 = performance.now();
+    aimEls[i].style.left = st.cx + 'px';
+    aimEls[i].style.top = st.cy + 'px';
+    aimEls[i].classList.add('on');
+    setAimKnob(i, 0, 0);
+    if (mode !== 'duo') { aim = null; mouseScreen = null; }
+    moveAim(i, e);
+  }
+  function moveAim(i, e) {
+    var st = aimSticks[i];
+    if (!st.on || e.pointerId !== st.id) return;
+    var dx = e.clientX - st.cx, dy = e.clientY - st.cy;
+    var m = Math.hypot(dx, dy), max = 52;
+    if (m > max) { dx = dx / m * max; dy = dy / m * max; }
+    st.dx = dx; st.dy = dy;
+    if (m > 14) {
+      st.ang = Math.atan2(dy, dx);
+      hideAimHint();
+      /* react in the same frame, not only on the next sim step */
+      var ti = mode === 'duo' ? i : myTankIdx();
+      if (tanks[ti] && tanks[ti].hp > 0) tanks[ti].ta = st.ang;
+    }
+    var km = Math.hypot(dx, dy), kmax = 38;
+    setAimKnob(i, km > kmax ? dx / km * kmax : dx, km > kmax ? dy / km * kmax : dy);
+  }
+  function endAim(i, e) {
+    var st = aimSticks[i];
+    if (!st.on || (e && e.pointerId !== st.id)) return;
+    var quickTap = !st.fromFire && e && performance.now() - st.t0 < 300 &&
+      Math.hypot(st.dx, st.dy) <= 14 && mode !== 'duo' && phase === 'run' && !paused;
+    st.on = false; st.id = null; st.fromFire = false;
+    aimEls[i].classList.remove('on');
+    setAimKnob(i, 0, 0);
+    if (quickTap) {
+      /* a short tap on the right still aims at that spot and fires */
+      var cell = canvasCell(e), t = tanks[myTankIdx()];
+      if (t && t.hp > 0) {
+        st.ang = Math.atan2(cell.y - t.y, cell.x - t.x);
+        t.ta = st.ang;
+        fireNow(myTankIdx());
+      }
+    }
+  }
+  /* last input wins: real touch shows the touch controls, mouse hides them */
+  window.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') setTouchUI(true);
+    else if (e.pointerType === 'mouse') setTouchUI(false);
+  }, true);
   window.addEventListener('pointermove', function (e) {
     if (e.pointerType === 'mouse') {
+      setTouchUI(false);
+      aimSticks[0].ang = null;      // mouse aim takes the turret back
       var r = canvas.getBoundingClientRect();
       mouseScreen = { x: e.clientX - r.left, y: e.clientY - r.top };
       if (mode !== 'duo') aim = canvasCell(e);
     } else {
       moveStick(0, e); moveStick(1, e);
+      moveAim(0, e); moveAim(1, e);
     }
   });
   canvas.addEventListener('pointerdown', function (e) {
@@ -1312,23 +1451,24 @@
     /* touch / pen */
     e.preventDefault();
     if (mode === 'duo') {
-      startStick(e.clientX < window.innerWidth / 2 ? 0 : 1, e);
+      var pl = e.clientX < window.innerWidth / 2 ? 0 : 1;
+      if (!sticks[pl].on) startStick(pl, e);
+      else if (!aimSticks[pl].on) {
+        startAim(pl, e, false);
+        try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      }
     } else if (e.clientX < window.innerWidth / 2) {
       startStick(0, e);
-    } else if (phase === 'run') {
-      /* tap the right side of the arena: aim there and fire */
-      aim = canvasCell(e);
-      var t = tanks[myTankIdx()];
-      if (t && t.hp > 0) {
-        t.ta = Math.atan2(aim.y - t.y, aim.x - t.x);
-        if (mode === 'online' && room && !room.isHost) guestFire();
-        else tryFire(t);
-      }
+    } else if (!aimSticks[0].on) {
+      /* right half: floating aim stick rotates the turret */
+      startAim(0, e, false);
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     }
   });
   function pointerEnd(e) {
     if (e.pointerType === 'mouse') mouseFire = false;
     endStick(0, e); endStick(1, e);
+    endAim(0, e); endAim(1, e);
   }
   window.addEventListener('pointerup', pointerEnd);
   window.addEventListener('pointercancel', pointerEnd);
@@ -1341,12 +1481,21 @@
       e.preventDefault(); fireEl.blur();
       try { fireEl.setPointerCapture(e.pointerId); } catch (err) {}
       sticks[i].fire = true;
+      fireEl.classList.add('held');
+      /* dragging from FIRE rotates the turret, holding keeps firing */
+      var r = fireEl.getBoundingClientRect();
+      if (!aimSticks[i].on) startAim(i, e, true, r.left + r.width / 2, r.top + r.height / 2);
       if (mode && !paused && phase === 'run') {
         fireNow(mode === 'duo' ? i : myTankIdx());
       }
     });
+    fireEl.addEventListener('pointermove', function (e) { moveAim(i, e); });
     ['pointerup', 'pointercancel'].forEach(function (ev) {
-      fireEl.addEventListener(ev, function () { sticks[i].fire = false; });
+      fireEl.addEventListener(ev, function (e) {
+        sticks[i].fire = false;
+        fireEl.classList.remove('held');
+        endAim(i, e);
+      });
     });
   }
   wireFire(0); wireFire(1);
@@ -1426,7 +1575,10 @@
         predShells: predShells.length,
         crates: grid ? cratesList().length : 0,
         cam: { x: cam.x, y: cam.y, c: geo.c, w: geo.w, h: geo.h },
-        online: mode === 'online' ? { host: !!(room && room.isHost) } : null
+        online: mode === 'online' ? { host: !!(room && room.isHost) } : null,
+        touchUI: touchUI,
+        aimAng: aimSticks.map(function (s) { return s.ang; }),
+        sticksFire: sticks.map(function (s) { return s.fire; })
       };
     },
     arrange: arrange,
@@ -1434,6 +1586,7 @@
   };
 
   $('btn-pause').classList.add('hidden');
+  setTouchUI(touchUI);
   syncSegs();
   syncSound();
   updateRecord();

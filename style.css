@@ -37,22 +37,32 @@ html, body {
 #score-panel {
   top: calc(18px + env(safe-area-inset-top));
   left: 50%; transform: translateX(-50%);
-  padding: 7px 20px 6px; text-align: center; white-space: nowrap;
+  padding: 8px 20px 7px; text-align: center; white-space: nowrap;
 }
-#hud-score { font-size: 16px; font-weight: 900; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.score-main { display: flex; align-items: center; justify-content: center; gap: 15px; }
+.score-side { display: flex; align-items: center; gap: 10px; }
+.score-bar { width: 5px; height: 24px; border-radius: 3px; flex: none; }
+.score-bar.p1 { background: #57c84b; }
+.score-bar.p2 { background: #f0713a; }
+.score-name {
+  font-size: 13px; font-weight: 800; letter-spacing: .14em;
+  text-transform: uppercase; color: #dfe8d8;
+}
+.score-num {
+  font-size: 31px; line-height: 1; font-weight: 900; color: #fff;
+  font-variant-numeric: tabular-nums; min-width: 20px; text-align: center;
+}
+.score-sep { font-size: 22px; font-weight: 900; color: rgba(255, 255, 255, .45); }
 #score-sub {
-  margin-top: 1px; font-size: 9.5px; font-weight: 800;
-  letter-spacing: .22em; text-transform: uppercase; color: #b9c9b4;
+  margin-top: 3px; font-size: 10px; font-weight: 800;
+  letter-spacing: .2em; text-transform: uppercase; color: #b9c9b4;
 }
 #minimap {
   position: absolute;
   top: calc(74px + env(safe-area-inset-top));
   right: calc(20px + env(safe-area-inset-right));
-  width: 152px; height: 102px;
-  background: rgba(5, 10, 8, .62);
-  border: 1px solid rgba(255, 255, 255, .22);
-  border-radius: 12px;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, .3);
+  width: 152px; height: 104px;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .3));
 }
 #armor-panel {
   left: 50%; transform: translateX(-50%);
@@ -145,18 +155,44 @@ body.is-fullscreen #btn-fullscreen .ic-compress { display: block; }
   bottom: calc(76px + env(safe-area-inset-bottom));
   font: inherit; font-size: 18px; font-weight: 900; letter-spacing: .08em;
   color: #fff; cursor: pointer;
-  background: radial-gradient(circle at 35% 30%, #ff8a5c, #d93a22 68%);
+  background: #d93a22;
   border: 2.5px solid rgba(255, 255, 255, .78);
-  box-shadow: 0 14px 30px rgba(0, 0, 0, .45), inset 0 -8px 0 rgba(0, 0, 0, .22);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .45);
 }
-.fire-btn:active { filter: brightness(1.18); transform: scale(.96); }
+.fire-btn:active, .fire-btn.held { background: #b92e1a; transform: scale(.96); }
 .fire-btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 /* 2 players on one screen: P1 fire bottom-left, P2 fire bottom-right */
 #touch.duo #fire-p1 {
   right: auto; left: calc(38px + env(safe-area-inset-left));
-  background: radial-gradient(circle at 35% 30%, #8fd06a, #4c8a34 68%);
+  background: #4c8a34;
 }
+#touch.duo #fire-p1:active, #touch.duo #fire-p1.held { background: #3d7029; }
 #touch.duo .fire-btn { width: 84px; height: 84px; font-size: 16px; }
+/* touch controls only with a real touch / coarse pointer:
+   on a computer the FIRE button and sticks never show */
+body:not(.touch-ui) #touch .fire-btn,
+body:not(.touch-ui) #touch .joy,
+body:not(.touch-ui) #aim-hint { display: none !important; }
+/* aim joystick: orange, distinct from the white move stick */
+.joy.aim {
+  width: 124px; height: 124px;
+  border-color: rgba(240, 113, 58, .75);
+  background: rgba(240, 113, 58, .10);
+}
+.joy.aim .joy-ring { border-color: rgba(240, 113, 58, .55); }
+.joy.aim .joy-knob {
+  width: 50px; height: 50px;
+  background: #f0713a;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .4);
+}
+#aim-hint {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  padding: 7px 14px; border-radius: 10px; white-space: nowrap;
+  background: rgba(8, 14, 10, .66); border: 1px solid rgba(255, 255, 255, .18);
+  color: #fff; font-size: 12.5px; font-weight: 700; letter-spacing: .02em;
+  pointer-events: none;
+}
 
 .pp-mode .pp-seg { margin-top: 8px; }
 @media (max-height: 640px) { .pp-mode-art { display: none; } }
@@ -173,15 +209,21 @@ body.is-fullscreen #btn-fullscreen .ic-compress { display: block; }
 /* landscape phones and other short screens: compact HUD, nothing overlaps */
 @media (max-height: 500px) {
   #hud-mode { top: calc(10px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); padding: 6px 10px; font-size: 12px; }
-  #score-panel { top: calc(10px + env(safe-area-inset-top)); padding: 4px 14px 4px; }
-  #hud-score { font-size: 13.5px; }
-  #score-sub { display: none; }
+  #score-panel { top: calc(10px + env(safe-area-inset-top)); padding: 5px 14px 5px; }
+  .score-main { gap: 10px; }
+  .score-side { gap: 7px; }
+  .score-bar { height: 18px; }
+  .score-name { font-size: 11px; letter-spacing: .1em; }
+  .score-num { font-size: 22px; min-width: 15px; }
+  .score-sep { font-size: 16px; }
+  #score-sub { margin-top: 2px; font-size: 8.5px; letter-spacing: .16em; }
+  #aim-hint { bottom: calc(66px + env(safe-area-inset-bottom)); font-size: 11.5px; padding: 6px 11px; }
   .topbar { top: calc(10px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); gap: 7px; }
   .topbar .pp-iconbtn { width: 38px; height: 38px; }
   #minimap {
     top: calc(56px + env(safe-area-inset-top));
     right: calc(12px + env(safe-area-inset-right));
-    width: 104px; height: 70px; border-radius: 10px;
+    width: 104px; height: 71px;
   }
   #armor-panel { width: 220px; bottom: calc(12px + env(safe-area-inset-bottom)); padding: 6px 11px 8px; }
   .armor-bar { height: 6px; margin-top: 4px; }
@@ -194,6 +236,8 @@ body.is-fullscreen #btn-fullscreen .ic-compress { display: block; }
   #touch.duo .fire-btn { width: 72px; height: 72px; }
   .joy { width: 118px; height: 118px; }
   .joy-knob { width: 50px; height: 50px; }
+  .joy.aim { width: 104px; height: 104px; }
+  .joy.aim .joy-knob { width: 44px; height: 44px; }
   #ping { left: calc(14px + env(safe-area-inset-left)); bottom: calc(10px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 640px) {

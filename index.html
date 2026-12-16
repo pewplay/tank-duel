@@ -16,11 +16,23 @@
     </div>
     <div id="hud" class="hidden">
       <div id="hud-mode" class="panel"></div>
-      <div id="score-panel" class="panel">
-        <div id="hud-score" aria-live="polite"></div>
-        <div id="score-sub">First to 3 rounds</div>
+      <div id="score-panel" class="panel" aria-live="polite">
+        <div class="score-main">
+          <div class="score-side">
+            <span class="score-bar p1" aria-hidden="true"></span>
+            <span class="score-name" id="score-name-0">YOU</span>
+            <span class="score-num" id="score-num-0">0</span>
+          </div>
+          <div class="score-sep" aria-hidden="true">:</div>
+          <div class="score-side">
+            <span class="score-num" id="score-num-1">0</span>
+            <span class="score-name" id="score-name-1">CPU</span>
+            <span class="score-bar p2" aria-hidden="true"></span>
+          </div>
+        </div>
+        <div id="score-sub">Round 1 · First to 3</div>
       </div>
-      <canvas id="minimap" width="152" height="102" aria-hidden="true"></canvas>
+      <canvas id="minimap" width="304" height="208" aria-hidden="true"></canvas>
       <div id="armor-panel" class="panel">
         <div class="armor-row" id="armor-row-0">
           <span class="armor-lbl" id="armor-lbl-0">ARMOR</span>
@@ -38,6 +50,9 @@
     <div id="touch" class="hidden">
       <div class="joy" id="joy-p1" aria-hidden="true"><div class="joy-ring"></div><div class="joy-knob"></div></div>
       <div class="joy" id="joy-p2" aria-hidden="true"><div class="joy-ring"></div><div class="joy-knob"></div></div>
+      <div class="joy aim" id="joy-aim-p1" aria-hidden="true"><div class="joy-ring"></div><div class="joy-knob"></div></div>
+      <div class="joy aim" id="joy-aim-p2" aria-hidden="true"><div class="joy-ring"></div><div class="joy-knob"></div></div>
+      <div id="aim-hint" class="hidden">Drag on the right to aim the turret · hold FIRE to shoot</div>
       <button class="fire-btn p1" id="fire-p1" type="button" aria-label="Fire">FIRE</button>
       <button class="fire-btn p2 hidden" id="fire-p2" type="button" aria-label="Player 2 fire">FIRE</button>
     </div>

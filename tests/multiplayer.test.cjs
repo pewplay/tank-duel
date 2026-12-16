@@ -61,7 +61,7 @@ function logErr(s) { errCount++; if (logs.length < 25) logs.push(s); }
     name: document.getElementById('ov-name').textContent,
     text: document.getElementById('ov-text').textContent,
     primary: document.getElementById('ov-primary').textContent,
-    hud: document.getElementById('hud-score').textContent,
+    hud: document.getElementById('score-panel').innerText.replace(/\s+/g, ' '),
     stats: window.__pewplayNetStats ? window.__pewplayNetStats() : null,
     p0: window.__pewplayNetProbes && window.__pewplayNetProbes.p0 ? window.__pewplayNetProbes.p0() : null,
     p1: window.__pewplayNetProbes && window.__pewplayNetProbes.p1 ? window.__pewplayNetProbes.p1() : null,
@@ -163,7 +163,7 @@ function logErr(s) { errCount++; if (logs.length < 25) logs.push(s); }
       }
       if (h.ball && h.p1 && Math.hypot(h.ball[0] - h.p1[0], h.ball[1] - h.p1[1]) > 0.5) shellSeen = true;
       if (h.overlay || g.overlay || !h.p0 || !h.p1) { await setKey(null); await sleep(150); continue; }
-      const round = +(h.hud.match(/Round (\d)/) || [0, 1])[1];
+      const round = +(h.hud.match(/Round (\d)/i) || [0, 1])[1];
       const me = winner === 'host' ? h.p0 : h.p1;
       const heading = winner === 'host' ? h.p0a : h.p1a;
       if (typeof heading === 'number') est = heading; // true hull angle, no drift
@@ -276,7 +276,7 @@ function logErr(s) { errCount++; if (logs.length < 25) logs.push(s); }
     for (const p of [host, guest]) await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
     for (let i = 0; i < 80 && !rematchStarted; i++) {
       const [h, g] = await Promise.all([dom(host), dom(guest)]);
-      if (!h.overlay && !g.overlay && / 0 – 0 /.test(h.hud) && / 0 – 0 /.test(g.hud)) {
+      if (!h.overlay && !g.overlay && / 0 : 0 /.test(h.hud) && / 0 : 0 /.test(g.hud)) {
         rematchStarted = true;
         console.log('rematch hud HOST', h.hud, 'GUEST', g.hud);
       } else await sleep(150);
@@ -287,8 +287,8 @@ function logErr(s) { errCount++; if (logs.length < 25) logs.push(s); }
 
   const mirrored = (e, winner) => {
     if (!e || !(e.shellSeen || e.shots >= 3) || !e.winnerMoved) return false;
-    const mh = e.h.text.match(/^Final score — ● (You|Rival) (\d) – (\d) ■ (You|Rival) · Round (\d)\.$/);
-    const mg = e.g.text.match(/^Final score — ● (You|Rival) (\d) – (\d) ■ (You|Rival) · Round (\d)\.$/);
+    const mh = e.h.text.match(/^Final score — (You|Rival) (\d) – (\d) (You|Rival) · Round (\d)\.$/);
+    const mg = e.g.text.match(/^Final score — (You|Rival) (\d) – (\d) (You|Rival) · Round (\d)\.$/);
     if (!mh || !mg) return false;
     const scoreOk = mh[2] === mg[2] && mh[3] === mg[3] && mh[5] === mg[5];
     const winOk = winner === 'host'
