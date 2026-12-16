@@ -61,7 +61,7 @@ function logErr(s) { errCount++; if (logs.length < 25) logs.push(s); }
     name: document.getElementById('ov-name').textContent,
     text: document.getElementById('ov-text').textContent,
     primary: document.getElementById('ov-primary').textContent,
-    hud: document.getElementById('hud-score').textContent,
+    hud: document.getElementById('score-panel').innerText.replace(/\s+/g, ' '),
     stats: window.__pewplayNetStats ? window.__pewplayNetStats() : null,
     p0: window.__pewplayNetProbes && window.__pewplayNetProbes.p0 ? window.__pewplayNetProbes.p0() : null,
     p1: window.__pewplayNetProbes && window.__pewplayNetProbes.p1 ? window.__pewplayNetProbes.p1() : null,
@@ -71,13 +71,7 @@ function logErr(s) { errCount++; if (logs.length < 25) logs.push(s); }
     p1t: window.__pewplayNetProbes && window.__pewplayNetProbes.p1t ? window.__pewplayNetProbes.p1t() : null,
     ball: window.__pewplayNetProbes && window.__pewplayNetProbes.ball ? window.__pewplayNetProbes.ball() : null,
   }));
-  // coordinate client per mirare a una cella arena (15x10, geo centrata)
-  const aimAt = (p, cx, cy) => p.evaluate(([cx, cy]) => {
-    const r = document.getElementById('game').getBoundingClientRect();
-    const c = Math.min(r.width / 15, r.height / 10);
-    const x0 = (r.width - c * 15) / 2, y0 = (r.height - c * 10) / 2;
-    return [r.left + x0 + cx * c, r.top + y0 + cy * c];
-  }, [cx, cy]).then(([x, y]) => p.mouse.move(x, y));
+  // (la mira del bot e' da tastiera: la torretta segue lo scafo)
 
   let joinH = null, joinG = null;
   for (let i = 0; i < 80; i++) {
@@ -91,9 +85,9 @@ function logErr(s) { errCount++; if (logs.length < 25) logs.push(s); }
   for (const p of [host, guest]) await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
 
   const MAPS = [
-    ['###############', '#.............#', '#..##.....##..#', '#..#..ccc..#..#', '#.....#.#.....#', '#.....#.#.....#', '#..#..ccc..#..#', '#..##.....##..#', '#.............#', '###############'],
-    ['###############', '#......#......#', '#.cc...#...cc.#', '#......c......#', '#.###.....###.#', '#.###.....###.#', '#......c......#', '#.cc...#...cc.#', '#......#......#', '###############'],
-    ['###############', '#.............#', '#.#.#.#.#.#.#.#', '#......c......#', '#.#c#.#.#.#c#.#', '#.#c#.#.#.#c#.#', '#......c......#', '#.#.#.#.#.#.#.#', '#.............#', '###############']
+    ['########################', '#......................#', '#......................#', '#....###...cc...#......#', '#...............###....#', '#...c..c........c......#', '#.........#..#.........#', '#..#....#c#..#.#....#..#', '#..#....#.#..#c#....#..#', '#.........#..#.........#', '#......c........c..c...#', '#....###...............#', '#......#...cc...###....#', '#......................#', '#......................#', '########################'],
+    ['########################', '#......................#', '#..........##..........#', '#...##.....##....c##...#', '#...##..c..##..c..##...#', '#..........##....c.....#', '#......................#', '#..c..####.c..####..c..#', '#..c..####..c.####..c..#', '#......................#', '#.....c....##..........#', '#...##..c..##..c..##...#', '#...##c....##.....##...#', '#..........##..........#', '#......................#', '########################'],
+    ['########################', '#......................#', '#......................#', '#....##..##..##..##....#', '#....##c.##..##cc##....#', '#....##..###.##..##....#', '#......................#', '#..c...###..c..........#', '#..........c..###...c..#', '#......................#', '#....##..##.###..##....#', '#....##cc##..##.c##....#', '#....##..##..##..##....#', '#......................#', '#......................#', '########################']
   ];
   const solidAt = (map, x, y) => { const r = map[Math.floor(y)]; const c = r && r[Math.floor(x)]; return c === '#' || c === 'c' || c === undefined; };
   const losClear = (map, a, b) => {
@@ -104,7 +98,7 @@ function logErr(s) { errCount++; if (logs.length < 25) logs.push(s); }
   function bfs(map, from, to) {
     // Dijkstra with clearance penalty: tight 1-cell corridors between
     // crates/walls wedge the hull, prefer open routes.
-    const key = (x, y) => y * 15 + x;
+    const key = (x, y) => y * 24 + x;
     const prev = new Map(), dist = new Map([[key(from[0], from[1]), 0]]);
     const q = [[0, from]];
     while (q.length) {
@@ -114,7 +108,7 @@ function logErr(s) { errCount++; if (logs.length < 25) logs.push(s); }
       if (x === to[0] && y === to[1]) break;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = x + dx, ny = y + dy;
-        if (nx < 0 || ny < 0 || nx > 14 || ny > 9) continue;
+        if (nx < 0 || ny < 0 || nx > 23 || ny > 15) continue;
         if (solidAt(map, nx + 0.5, ny + 0.5) && !(nx === to[0] && ny === to[1])) continue;
         let pen = 0;
         for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]])
@@ -137,12 +131,22 @@ function logErr(s) { errCount++; if (logs.length < 25) logs.push(s); }
     const winPage = winner === 'host' ? host : guest;
     let shellSeen = false, shots = 0, winnerMoved = false;
     let est = winner === 'host' ? 0 : Math.PI, lastRound = 0, spawnPos = null;
-    let held = null, lastTick = Date.now(), posHist = [], fireTicks = 0, repositionUntil = 0;
+    let held = null, lastTick = Date.now(), posHist = [], fireTicks = 0, repositionUntil = 0, driveTarget = null, driveTargetAt = 0;
+    let heldTurn = null;
     const setKey = async k => {
+      if (heldTurn) { await winPage.keyboard.up(heldTurn); heldTurn = null; }
       if (held === k) return;
       if (held) await winPage.keyboard.up(held);
       held = k;
       if (held) await winPage.keyboard.down(held);
+    };
+    const setDrive = async turn => {
+      if (held !== 'ArrowUp') await setKey('ArrowUp');
+      if (heldTurn !== turn) {
+        if (heldTurn) await winPage.keyboard.up(heldTurn);
+        heldTurn = turn;
+        if (heldTurn) await winPage.keyboard.down(heldTurn);
+      }
     };
     for (let i = 0; i < 2400; i++) {
       const now = Date.now(), dt = Math.min(0.3, (now - lastTick) / 1000); lastTick = now;
@@ -159,12 +163,12 @@ function logErr(s) { errCount++; if (logs.length < 25) logs.push(s); }
       }
       if (h.ball && h.p1 && Math.hypot(h.ball[0] - h.p1[0], h.ball[1] - h.p1[1]) > 0.5) shellSeen = true;
       if (h.overlay || g.overlay || !h.p0 || !h.p1) { await setKey(null); await sleep(150); continue; }
-      const round = +(h.hud.match(/Round (\d)/) || [0, 1])[1];
+      const round = +(h.hud.match(/Round (\d)/i) || [0, 1])[1];
       const me = winner === 'host' ? h.p0 : h.p1;
       const heading = winner === 'host' ? h.p0a : h.p1a;
       if (typeof heading === 'number') est = heading; // true hull angle, no drift
       const foe = winner === 'host' ? h.p1 : h.p0;
-      if (round !== lastRound) { lastRound = round; est = winner === 'host' ? 0 : Math.PI; spawnPos = me; posHist = []; await setKey(null); }
+      if (round !== lastRound) { lastRound = round; est = winner === 'host' ? 0 : Math.PI; spawnPos = me; posHist = []; driveTarget = null; await setKey(null); }
       if (spawnPos && Math.hypot(me[0] - spawnPos[0], me[1] - spawnPos[1]) > 2) winnerMoved = true;
       const map = MAPS[(round - 1) % 3];
       const dist = Math.hypot(foe[0] - me[0], foe[1] - me[1]);
@@ -186,19 +190,27 @@ function logErr(s) { errCount++; if (logs.length < 25) logs.push(s); }
       const shotClear = losClear(map, me, foe) &&
         losClear(map, [me[0] + perp[0], me[1] + perp[1]], [foe[0] + perp[0], foe[1] + perp[1]]) &&
         losClear(map, [me[0] - perp[0], me[1] - perp[1]], [foe[0] - perp[0], foe[1] - perp[1]]);
-      if (dist <= 6 && shotClear && Date.now() > repositionUntil) {
+      if (dist <= 6 && dist >= 3 && shotClear && Date.now() > repositionUntil) {
         if (++fireTicks > 60) { fireTicks = 0; repositionUntil = Date.now() + 2500; console.log(label, 'firing stall, repositioning'); }
-        const wantShot = Math.atan2(foe[1] - me[1], foe[0] - me[0]);
-        const hullDiff = angDiff(est, wantShot);
-        if (Math.abs(hullDiff) > 0.06) {
-          await setKey(hullDiff > 0 ? 'ArrowRight' : 'ArrowLeft');
-          await sleep(90); continue; // turret follows hull in keyboard mode
-        }
         await setKey(null);
-        await sleep(350); // turret settles onto hull; mouse aim offsets shots
+        // exact mouse aim at the foe through the zoom camera
+        const scr = await winPage.evaluate(([fx, fy]) => {
+          const st = window.__tank.state(), r = document.getElementById('game').getBoundingClientRect();
+          return [r.left + st.cam.w / 2 + (fx - st.cam.x) * st.cam.c,
+                  r.top + st.cam.h / 2 + (fy - st.cam.y) * st.cam.c];
+        }, foe);
+        await winPage.mouse.move(scr[0], scr[1]);
+        await sleep(200);
         await winPage.keyboard.press('Space');
         shots++;
-        await sleep(500); // respect fire cooldown
+        // dodge sideways at once: a missed shell bounces off the wall
+        // behind the foe and comes straight back down the same line
+        await setKey(null);
+        const turnKey = shots % 2 ? 'ArrowLeft' : 'ArrowRight';
+        await winPage.keyboard.down(turnKey); await sleep(520); await winPage.keyboard.up(turnKey);
+        await setKey('ArrowUp');
+        await sleep(750);
+        await setKey(null);
         continue;
       }
       // anti-stallo: fermo da ~4 s mentre dovrebbe guidare -> retromarcia + svolta
@@ -209,7 +221,7 @@ function logErr(s) { errCount++; if (logs.length < 25) logs.push(s); }
       if (stuck) {
         // Reverse clear, turn 90deg toward arena centre, drive out.
         await setKey('ArrowDown'); await sleep(900); await setKey(null);
-        const turnKey = me[1] > 5 ? 'ArrowLeft' : 'ArrowRight';
+        const turnKey = me[1] > 8 ? 'ArrowLeft' : 'ArrowRight';
         await winPage.keyboard.down(turnKey); await sleep(560); await winPage.keyboard.up(turnKey);
         await setKey('ArrowUp'); await sleep(800); await setKey(null);
         posHist = []; lastTick = Date.now();
@@ -218,8 +230,11 @@ function logErr(s) { errCount++; if (logs.length < 25) logs.push(s); }
       fireTicks = 0;
       // Drive to a firing cell (clear shot, 2.5-5.5 away), not onto the foe:
       // shortest path to the foe wedges in 1-cell corridors by its spawn.
-      let target = [Math.floor(foe[0]), Math.floor(foe[1])], bestScore = Infinity;
-      for (let cy = 1; cy < 9; cy++) for (let cx = 1; cx < 14; cx++) {
+      // keep the chosen firing cell until reached: re-picking every tick
+      // on the bigger maps makes the bot oscillate between targets
+      if (driveTarget && (Math.hypot(driveTarget[0] + 0.5 - me[0], driveTarget[1] + 0.5 - me[1]) < 0.7 || Date.now() - driveTargetAt > 12000)) driveTarget = null;
+      let target = driveTarget || [Math.floor(foe[0]), Math.floor(foe[1])], bestScore = Infinity;
+      for (let cy = 1; cy < 15 && !driveTarget; cy++) for (let cx = 1; cx < 23; cx++) {
         if (solidAt(map, cx + 0.5, cy + 0.5)) continue;
         const c = [cx + 0.5, cy + 0.5], dc = Math.hypot(foe[0] - c[0], foe[1] - c[1]);
         if (dc < 2.5 || dc > 5.5 || !losClear(map, c, foe)) continue;
@@ -228,20 +243,20 @@ function logErr(s) { errCount++; if (logs.length < 25) logs.push(s); }
         const score = pp.length + dc * 0.3;
         if (score < bestScore) { bestScore = score; target = [cx, cy]; }
       }
+      if (!driveTarget && bestScore < Infinity) { driveTarget = target; driveTargetAt = Date.now(); }
       const path = bfs(map, [Math.floor(me[0]), Math.floor(me[1])], target);
-      let wp = foe;
-      for (const p of path) { wp = p; if (Math.hypot(p[0] - me[0], p[1] - me[1]) > 0.4) break; }
+      // lookahead waypoint ~1.3 cells along the path, and drive in an arc
+      // instead of turning in place: on the bigger maps the old
+      // turn-then-drive bot wedged itself on the first wall corner
+      let wp = foe, acc = 0, prevP = me;
+      for (const p of path) {
+        acc += Math.hypot(p[0] - prevP[0], p[1] - prevP[1]); prevP = p; wp = p;
+        if (acc > 1.3) break;
+      }
       const want = Math.atan2(wp[1] - me[1], wp[0] - me[0]);
       const diff = angDiff(est, want);
-      if (Math.abs(diff) > 0.08) await setKey(diff > 0 ? 'ArrowRight' : 'ArrowLeft');
-      else {
-        if (held === 'ArrowUp' && posHist.length > 10) {
-          const prev = posHist[posHist.length - 10];
-          const moved = Math.hypot(me[0] - prev[0], me[1] - prev[1]);
-          if (moved > 0.25) est = Math.atan2(me[1] - prev[1], me[0] - prev[0]); // guida libera: direzione vera
-        }
-        await setKey('ArrowUp');
-      }
+      if (Math.abs(diff) > 1.15) await setKey(diff > 0 ? 'ArrowRight' : 'ArrowLeft');
+      else await setDrive(Math.abs(diff) > 0.07 ? (diff > 0 ? 'ArrowRight' : 'ArrowLeft') : null);
       await sleep(90);
     }
     await setKey(null);
@@ -261,7 +276,7 @@ function logErr(s) { errCount++; if (logs.length < 25) logs.push(s); }
     for (const p of [host, guest]) await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
     for (let i = 0; i < 80 && !rematchStarted; i++) {
       const [h, g] = await Promise.all([dom(host), dom(guest)]);
-      if (!h.overlay && !g.overlay && / 0 – 0 /.test(h.hud) && / 0 – 0 /.test(g.hud)) {
+      if (!h.overlay && !g.overlay && / 0 : 0 /.test(h.hud) && / 0 : 0 /.test(g.hud)) {
         rematchStarted = true;
         console.log('rematch hud HOST', h.hud, 'GUEST', g.hud);
       } else await sleep(150);
@@ -272,8 +287,8 @@ function logErr(s) { errCount++; if (logs.length < 25) logs.push(s); }
 
   const mirrored = (e, winner) => {
     if (!e || !(e.shellSeen || e.shots >= 3) || !e.winnerMoved) return false;
-    const mh = e.h.text.match(/^Final score — ● (You|Rival) (\d) – (\d) ■ (You|Rival) · Round (\d)\.$/);
-    const mg = e.g.text.match(/^Final score — ● (You|Rival) (\d) – (\d) ■ (You|Rival) · Round (\d)\.$/);
+    const mh = e.h.text.match(/^Final score — (You|Rival) (\d) – (\d) (You|Rival) · Round (\d)\.$/);
+    const mg = e.g.text.match(/^Final score — (You|Rival) (\d) – (\d) (You|Rival) · Round (\d)\.$/);
     if (!mh || !mg) return false;
     const scoreOk = mh[2] === mg[2] && mh[3] === mg[3] && mh[5] === mg[5];
     const winOk = winner === 'host'

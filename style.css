@@ -1,78 +1,199 @@
-/* Tank Duel by PewPlay */
+/* Tank Duel by PewPlay — camera-zoom arena, zero-bar HUD.
+   No top fascia: floating panels with barely-rounded corners over a
+   full-screen arena, so the game never doubles the site bar and the
+   fullscreen exit button stays inside the game. */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html, body {
   width: 100%; height: 100%; height: 100dvh; overflow: hidden;
-  background: var(--pp-bg); color: var(--pp-text); font-family: var(--pp-font);
+  background: #16240f; color: var(--pp-text); font-family: var(--pp-font);
   touch-action: none; -webkit-user-select: none; user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-#app { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; }
+#app { position: relative; width: 100%; height: 100%; }
 .hidden { display: none !important; }
-#hud {
-  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-  padding: calc(14px + env(safe-area-inset-top)) calc(120px + env(safe-area-inset-right)) 6px calc(24px + env(safe-area-inset-left));
-  min-height: 52px;
+
+/* arena fills the whole screen; the camera does the framing */
+#stage { position: absolute; inset: 0; }
+#game { display: block; width: 100%; height: 100%; touch-action: none; }
+
+/* ---------- HUD panels ---------- */
+#hud { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.panel {
+  position: absolute;
+  background: rgba(8, 14, 10, .68);
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 13px;
+  color: #fff;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 255, 255, .08);
 }
-.chip {
-  background: var(--pp-panel); color: var(--pp-text);
-  border: 1px solid var(--pp-border); border-radius: 999px;
-  padding: 5px 12px; font-size: 13px; font-weight: 700; white-space: nowrap;
+#hud-mode {
+  top: calc(18px + env(safe-area-inset-top));
+  left: calc(20px + env(safe-area-inset-left));
+  padding: 9px 14px;
+  font-size: 13.5px; font-weight: 800; letter-spacing: .02em; white-space: nowrap;
 }
-#ping[data-level="good"] { color: #178a4c; }
-#ping[data-level="ok"] { color: #b26a00; }
-#ping[data-level="bad"] { color: #d33a2c; }
-html[data-theme="dark"] #ping[data-level="good"] { color: #4ade80; }
-html[data-theme="dark"] #ping[data-level="ok"] { color: #fbbf24; }
-html[data-theme="dark"] #ping[data-level="bad"] { color: #f87171; }
-#stage { flex: 1 1 auto; min-height: 0; padding: 4px calc(16px + env(safe-area-inset-right)) 10px calc(16px + env(safe-area-inset-left)); }
-#game { display: block; width: 100%; height: 100%; touch-action: none; border-radius: 14px; }
+#score-panel {
+  top: calc(18px + env(safe-area-inset-top));
+  left: 50%; transform: translateX(-50%);
+  padding: 8px 20px 7px; text-align: center; white-space: nowrap;
+}
+.score-main { display: flex; align-items: center; justify-content: center; gap: 15px; }
+.score-side { display: flex; align-items: center; gap: 10px; }
+.score-bar { width: 5px; height: 24px; border-radius: 3px; flex: none; }
+.score-bar.p1 { background: #57c84b; }
+.score-bar.p2 { background: #f0713a; }
+.score-name {
+  font-size: 13px; font-weight: 800; letter-spacing: .14em;
+  text-transform: uppercase; color: #dfe8d8;
+}
+.score-num {
+  font-size: 31px; line-height: 1; font-weight: 900; color: #fff;
+  font-variant-numeric: tabular-nums; min-width: 20px; text-align: center;
+}
+.score-sep { font-size: 22px; font-weight: 900; color: rgba(255, 255, 255, .45); }
+#score-sub {
+  margin-top: 3px; font-size: 10px; font-weight: 800;
+  letter-spacing: .2em; text-transform: uppercase; color: #b9c9b4;
+}
+#minimap {
+  position: absolute;
+  top: calc(74px + env(safe-area-inset-top));
+  right: calc(20px + env(safe-area-inset-right));
+  width: 152px; height: 104px;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .3));
+}
+#armor-panel {
+  left: 50%; transform: translateX(-50%);
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  width: 300px; padding: 9px 14px 11px;
+}
+.armor-row { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; }
+.armor-row + .armor-row { margin-top: 8px; }
+.armor-lbl { font-size: 10.5px; font-weight: 800; letter-spacing: .16em; color: #c4d4bd; }
+.armor-val { font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.armor-bar {
+  grid-column: 1 / -1; height: 8px; margin-top: 6px;
+  border-radius: 4px; background: rgba(255, 255, 255, .16); overflow: hidden;
+}
+.armor-bar i {
+  display: block; height: 100%; width: 100%;
+  border-radius: 4px; background: linear-gradient(90deg, #57c84b, #7fe06f);
+  transition: width .18s ease;
+}
+.armor-bar i.low { background: linear-gradient(90deg, #d93a22, #ff8a5c); }
+#armor-row-1 .armor-bar i { background: linear-gradient(90deg, #e87a45, #ffb27a); }
+#armor-row-1 .armor-bar i.low { background: linear-gradient(90deg, #d93a22, #ff8a5c); }
+
+/* ping: small and translucent, bottom-left — seen only if you look.
+   pewplay-net writes "Ping 40 ms · direct" and data-level here. */
+#ping {
+  position: absolute;
+  left: calc(22px + env(safe-area-inset-left));
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 6px;
+  color: #fff; opacity: .5;
+  font-size: 11px; font-weight: 700; letter-spacing: .04em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, .7);
+  pointer-events: auto;
+}
+#ping::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%;
+  background: #4ade80; flex: none;
+}
+#ping[data-level="ok"]::before { background: #fbbf24; }
+#ping[data-level="bad"]::before { background: #f87171; }
+
+/* ---------- top-right buttons: fullscreen / pause / sound ---------- */
 .topbar {
-  position: absolute; top: calc(12px + env(safe-area-inset-top));
-  right: calc(24px + env(safe-area-inset-right));
-  display: flex; gap: 8px; z-index: 9;
+  position: absolute; top: calc(18px + env(safe-area-inset-top));
+  right: calc(20px + env(safe-area-inset-right));
+  display: flex; gap: 9px; z-index: 9;
 }
+.topbar .pp-iconbtn {
+  background: rgba(8, 14, 10, .68); color: #fff;
+  border: 1px solid rgba(255, 255, 255, .2); border-radius: 12px;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+#btn-fullscreen { background: rgba(217, 58, 34, .9); border-color: rgba(255, 255, 255, .45); }
+#btn-fullscreen svg path { fill: none; stroke: #fff; }
+#btn-fullscreen .ic-compress { display: none; }
+body.is-fullscreen #btn-fullscreen .ic-expand { display: none; }
+body.is-fullscreen #btn-fullscreen .ic-compress { display: block; }
 #overlay { z-index: 6; }
-/* touch controls: reserved space below the arena, never over it */
-#touch { display: none; }
-@media (pointer: coarse) {
-  #touch:not(.hidden) {
-    display: flex; justify-content: space-between; align-items: center; gap: 12px;
-    padding: 2px calc(24px + env(safe-area-inset-right)) calc(26px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
-  }
-  #touch.solo #pad-p2 { display: none; }
-  /* solo/online: stick under the left thumb, Fire under the right thumb,
-     so driving and shooting at the same time is comfortable */
-  #touch.solo #pad-p1 { flex: 1; justify-content: space-between; }
-  #touch.solo .stick { width: 112px; height: 112px; }
-  #touch.solo .fire-btn { min-width: 92px; height: 76px; border-radius: 22px; font-size: 19px; }
-}
-.pad { display: flex; align-items: center; gap: 12px; }
-.pad-label { font-size: 12px; font-weight: 800; color: var(--pp-text-2); }
-#touch.solo .pad-label { display: none; }
-.stick {
-  width: 96px; height: 96px; border-radius: 50%; position: relative; flex: none;
-  background: var(--pp-panel); border: 2px solid var(--pp-border); touch-action: none;
-}
-.stick .knob {
-  width: 42px; height: 42px; border-radius: 50%; position: absolute;
-  left: 50%; top: 50%; transform: translate(-50%, -50%);
-  background: var(--pp-accent-soft); border: 2px solid var(--pp-accent);
+#start { position: relative; z-index: 5; height: 100%; overflow-y: auto; }
+
+/* ---------- touch: floating joystick + round FIRE ---------- */
+#touch { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.joy {
+  position: absolute; width: 142px; height: 142px; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, .55);
+  background: rgba(255, 255, 255, .10);
+  transform: translate(-50%, -50%);
+  opacity: 0; transition: opacity .12s ease;
   pointer-events: none;
 }
+.joy.on { opacity: 1; }
+.joy-ring {
+  position: absolute; inset: 18px; border-radius: 50%;
+  border: 1.5px dashed rgba(255, 255, 255, .4);
+}
+.joy-knob {
+  position: absolute; left: 50%; top: 50%;
+  width: 58px; height: 58px; border-radius: 50%;
+  background: rgba(255, 255, 255, .92);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .4);
+  transform: translate(-50%, -50%);
+}
 .fire-btn {
-  min-width: 76px; height: 64px; border-radius: 18px; padding: 0 14px;
-  font: inherit; font-size: 17px; font-weight: 800; cursor: pointer; touch-action: none;
-  background: #c93a2e; color: #fff; border: 2px solid #8f241b;
+  position: absolute; pointer-events: auto; touch-action: none;
+  width: 98px; height: 98px; border-radius: 50%;
+  right: calc(38px + env(safe-area-inset-right));
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  font: inherit; font-size: 18px; font-weight: 900; letter-spacing: .08em;
+  color: #fff; cursor: pointer;
+  background: #d93a22;
+  border: 2.5px solid rgba(255, 255, 255, .78);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .45);
 }
-.fire-btn.p2 { background: #b85a30; border-color: #7c3a1c; }
-.fire-btn:active { filter: brightness(1.2); }
-.fire-btn:focus-visible, .stick:focus-visible { outline: 3px solid var(--pp-accent); outline-offset: 2px; }
-@media (max-width: 560px) {
-  .stick { width: 82px; height: 82px; }
-  .fire-btn { min-width: 62px; height: 56px; font-size: 15px; }
-  .pad { gap: 8px; }
-  .pad-label { display: none; }
+.fire-btn:active, .fire-btn.held { background: #b92e1a; transform: scale(.96); }
+.fire-btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+/* 2 players on one screen: P1 fire bottom-left, P2 fire bottom-right */
+#touch.duo #fire-p1 {
+  right: auto; left: calc(38px + env(safe-area-inset-left));
+  background: #4c8a34;
 }
+#touch.duo #fire-p1:active, #touch.duo #fire-p1.held { background: #3d7029; }
+#touch.duo .fire-btn { width: 84px; height: 84px; font-size: 16px; }
+/* touch controls only with a real touch / coarse pointer:
+   on a computer the FIRE button and sticks never show */
+body:not(.touch-ui) #touch .fire-btn,
+body:not(.touch-ui) #touch .joy,
+body:not(.touch-ui) #aim-hint { display: none !important; }
+/* aim joystick: orange, distinct from the white move stick */
+.joy.aim {
+  width: 124px; height: 124px;
+  border-color: rgba(240, 113, 58, .75);
+  background: rgba(240, 113, 58, .10);
+}
+.joy.aim .joy-ring { border-color: rgba(240, 113, 58, .55); }
+.joy.aim .joy-knob {
+  width: 50px; height: 50px;
+  background: #f0713a;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .4);
+}
+#aim-hint {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  padding: 7px 14px; border-radius: 10px; white-space: nowrap;
+  background: rgba(8, 14, 10, .66); border: 1px solid rgba(255, 255, 255, .18);
+  color: #fff; font-size: 12.5px; font-weight: 700; letter-spacing: .02em;
+  pointer-events: none;
+}
+
 .pp-mode .pp-seg { margin-top: 8px; }
 @media (max-height: 640px) { .pp-mode-art { display: none; } }
 @media (max-width: 560px) and (max-height: 720px) {
@@ -85,16 +206,248 @@ html[data-theme="dark"] #ping[data-level="bad"] { color: #f87171; }
   .pp-seg button { min-height: 34px; font-size: 13px; }
   .pp-mode .pp-btn { min-height: 42px; }
 }
-/* landscape phones: pads sit in the empty side space, arena keeps the height */
-@media (pointer: coarse) and (max-height: 500px) {
-  #touch:not(.hidden) {
-    position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
-    padding-bottom: calc(14px + env(safe-area-inset-bottom));
-    pointer-events: none;
+/* landscape phones and other short screens: compact HUD, nothing overlaps */
+@media (max-height: 500px) {
+  #hud-mode { top: calc(10px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); padding: 6px 10px; font-size: 12px; }
+  #score-panel { top: calc(10px + env(safe-area-inset-top)); padding: 5px 14px 5px; }
+  .score-main { gap: 10px; }
+  .score-side { gap: 7px; }
+  .score-bar { height: 18px; }
+  .score-name { font-size: 11px; letter-spacing: .1em; }
+  .score-num { font-size: 22px; min-width: 15px; }
+  .score-sep { font-size: 16px; }
+  #score-sub { margin-top: 2px; font-size: 8.5px; letter-spacing: .16em; }
+  #aim-hint { bottom: calc(66px + env(safe-area-inset-bottom)); font-size: 11.5px; padding: 6px 11px; }
+  .topbar { top: calc(10px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); gap: 7px; }
+  .topbar .pp-iconbtn { width: 38px; height: 38px; }
+  #minimap {
+    top: calc(56px + env(safe-area-inset-top));
+    right: calc(12px + env(safe-area-inset-right));
+    width: 104px; height: 71px;
   }
-  #touch .pad { pointer-events: auto; }
-  .stick { width: 84px; height: 84px; }
-  .fire-btn { min-width: 68px; height: 60px; }
-  #touch.solo .stick { width: 92px; height: 92px; }
-  #touch.solo .fire-btn { min-width: 84px; height: 68px; }
+  #armor-panel { width: 220px; bottom: calc(12px + env(safe-area-inset-bottom)); padding: 6px 11px 8px; }
+  .armor-bar { height: 6px; margin-top: 4px; }
+  .fire-btn {
+    width: 82px; height: 82px; font-size: 16px;
+    right: calc(24px + env(safe-area-inset-right));
+    bottom: calc(48px + env(safe-area-inset-bottom));
+  }
+  #touch.duo #fire-p1 { left: calc(24px + env(safe-area-inset-left)); }
+  #touch.duo .fire-btn { width: 72px; height: 72px; }
+  .joy { width: 118px; height: 118px; }
+  .joy-knob { width: 50px; height: 50px; }
+  .joy.aim { width: 104px; height: 104px; }
+  .joy.aim .joy-knob { width: 44px; height: 44px; }
+  #ping { left: calc(14px + env(safe-area-inset-left)); bottom: calc(10px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 640px) {
+  #hud-mode { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }
+  #armor-panel { width: min(300px, 52vw); }
+}
+
+/* ---------- menu + margini: colori del gioco, più respiro ai bordi ---------- */
+/* tema preso dall'arena: verde terreno, pannelli verde scuro, arancione
+   nemico, rosso FIRE come accento. Vale anche se il sito è in tema chiaro:
+   il gioco ha i suoi colori. */
+:root, :root[data-theme="light"] {
+  --pp-bg: #16240f;
+  --pp-panel: #1d2f16;
+  --pp-raised: #273d1e;
+  --pp-raised-hover: #304a24;
+  --pp-border: #3a552c;
+  --pp-text: #f2f6ec;
+  --pp-text-2: #c4d4bd;
+  --pp-text-3: #9db894;
+  --pp-accent: #4c8a34;
+  --pp-accent-hover: #57a03e;
+  --pp-accent-soft: rgba(87, 200, 75, .16);
+  --pp-backdrop: rgba(10, 18, 7, .72);
+  color-scheme: dark;
+}
+.pp-start {
+  padding:
+    max(28px, env(safe-area-inset-top))
+    max(clamp(36px, 6vw, 76px), env(safe-area-inset-right))
+    max(28px, env(safe-area-inset-bottom))
+    max(clamp(36px, 6vw, 76px), env(safe-area-inset-left));
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(93, 138, 69, .35), rgba(22, 36, 15, 0) 60%),
+    repeating-conic-gradient(#1a2c11 0% 25%, #16240f 0% 50%) 0 0 / 92px 92px;
+}
+.pp-start-inner { width: min(980px, 100%); gap: 24px; }
+.pp-modes { gap: 18px; }
+.pp-mode {
+  padding: 18px; gap: 11px; border-radius: 14px;
+  background: rgba(29, 47, 22, .92);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .07);
+}
+.pp-mode-art { border-radius: 10px; }
+.pp-panel { border-radius: 14px; padding: 24px 22px 20px; }
+.pp-overlay {
+  padding:
+    max(24px, env(safe-area-inset-top))
+    max(clamp(28px, 6vw, 64px), env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom))
+    max(clamp(28px, 6vw, 64px), env(safe-area-inset-left));
+}
+.pp-seg { background: #16240f; }
+.pp-seg button[aria-pressed="true"] {
+  background: #4c8a34; color: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .3);
+}
+.pp-btn { border-radius: 11px; }
+.pp-btn.primary { box-shadow: 0 8px 20px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .14); }
+
+/* HUD in gioco: inset più generoso e coerente su tutti i lati */
+#hud-mode { top: calc(24px + env(safe-area-inset-top)); left: calc(26px + env(safe-area-inset-left)); }
+#score-panel { top: calc(24px + env(safe-area-inset-top)); }
+.topbar { top: calc(24px + env(safe-area-inset-top)); right: calc(26px + env(safe-area-inset-right)); }
+#minimap { top: calc(82px + env(safe-area-inset-top)); right: calc(26px + env(safe-area-inset-right)); }
+#armor-panel { bottom: calc(26px + env(safe-area-inset-bottom)); }
+#ping { left: calc(28px + env(safe-area-inset-left)); bottom: calc(24px + env(safe-area-inset-bottom)); }
+.fire-btn { right: calc(44px + env(safe-area-inset-right)); bottom: calc(84px + env(safe-area-inset-bottom)); }
+#touch.duo #fire-p1 { left: calc(44px + env(safe-area-inset-left)); }
+
+/* telefono in orizzontale (schermi bassi): margini comunque generosi */
+@media (max-height: 500px) {
+  #hud-mode { top: calc(16px + env(safe-area-inset-top)); left: calc(18px + env(safe-area-inset-left)); }
+  #score-panel { top: calc(16px + env(safe-area-inset-top)); }
+  .topbar { top: calc(16px + env(safe-area-inset-top)); right: calc(18px + env(safe-area-inset-right)); }
+  #minimap { top: calc(64px + env(safe-area-inset-top)); right: calc(18px + env(safe-area-inset-right)); }
+  #armor-panel { bottom: calc(16px + env(safe-area-inset-bottom)); }
+  #ping { left: calc(20px + env(safe-area-inset-left)); bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .fire-btn { right: calc(32px + env(safe-area-inset-right)); bottom: calc(56px + env(safe-area-inset-bottom)); }
+  #touch.duo #fire-p1 { left: calc(32px + env(safe-area-inset-left)); }
+  .pp-start {
+    padding:
+      max(18px, env(safe-area-inset-top))
+      max(clamp(40px, 7vw, 72px), env(safe-area-inset-right))
+      max(18px, env(safe-area-inset-bottom))
+      max(clamp(40px, 7vw, 72px), env(safe-area-inset-left));
+  }
+}
+
+/* ---------- verticale (portrait): niente accavallamenti ---------- */
+@media (orientation: portrait) and (max-width: 640px) {
+  .pp-start {
+    padding:
+      max(24px, env(safe-area-inset-top))
+      max(24px, env(safe-area-inset-right))
+      max(24px, env(safe-area-inset-bottom))
+      max(24px, env(safe-area-inset-left));
+  }
+  .pp-start-inner { gap: 18px; }
+  .pp-modes { grid-template-columns: 1fr; gap: 14px; }
+  .pp-mode { padding: 16px; }
+  .pp-mode-art { display: block; aspect-ratio: 21 / 9; }
+
+  #hud-mode {
+    top: calc(16px + env(safe-area-inset-top));
+    left: calc(16px + env(safe-area-inset-left));
+    max-width: calc(100vw - 176px);
+    padding: 7px 11px; font-size: 12px;
+  }
+  .topbar {
+    top: calc(16px + env(safe-area-inset-top));
+    right: calc(16px + env(safe-area-inset-right)); gap: 7px;
+  }
+  .topbar .pp-iconbtn { width: 38px; height: 38px; }
+  #score-panel {
+    top: calc(66px + env(safe-area-inset-top));
+    padding: 6px 16px 6px;
+  }
+  .score-main { gap: 11px; }
+  .score-side { gap: 8px; }
+  .score-bar { height: 19px; }
+  .score-name { font-size: 11.5px; letter-spacing: .1em; }
+  .score-num { font-size: 24px; min-width: 16px; }
+  .score-sep { font-size: 17px; }
+  #score-sub { margin-top: 2px; font-size: 8.5px; letter-spacing: .16em; }
+  #minimap {
+    top: calc(132px + env(safe-area-inset-top));
+    right: calc(16px + env(safe-area-inset-right));
+    width: 92px; height: 63px;
+  }
+  #armor-panel {
+    width: min(248px, 56vw);
+    bottom: calc(22px + env(safe-area-inset-bottom));
+    padding: 7px 12px 9px;
+  }
+  #ping {
+    left: calc(18px + env(safe-area-inset-left));
+    bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  .fire-btn {
+    width: 88px; height: 88px; font-size: 16px;
+    right: calc(24px + env(safe-area-inset-right));
+    bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+  #touch.duo #fire-p1 { left: calc(24px + env(safe-area-inset-left)); }
+  #touch.duo .fire-btn { width: 76px; height: 76px; }
+  #aim-hint { bottom: calc(196px + env(safe-area-inset-bottom)); }
+  .joy { width: 124px; height: 124px; }
+  .joy-knob { width: 52px; height: 52px; }
+  .joy.aim { width: 108px; height: 108px; }
+}
+@media (orientation: portrait) and (max-width: 640px) {
+  /* spazio per fullscreen/audio in alto a destra: il testo non ci va sotto */
+  .pp-start-head { padding-right: 104px; }
+  .pp-mode-art { background: #5d8a45; }
+}
+
+/* ---------- audit fixes: lobby colours, ping, menu landscape, duo portrait ---------- */
+/* ping never intercepts joystick touches */
+#ping { pointer-events: none; }
+
+/* online lobby (shared module injects its own stylesheet with template
+   purple): recolour locally to the game palette, higher specificity,
+   shared file untouched */
+body .ppl-btn.primary { background: #4c8a34; border-color: transparent; color: #fff; }
+body .ppl-btn.primary:hover { background: #57a03e; }
+body .ppl-btn:hover { border-color: rgba(87, 200, 75, .55); }
+body .ppl-btn:focus-visible { outline: 3px solid rgba(87, 200, 75, .65); outline-offset: 3px; }
+body .ppl-input:focus { outline: 2px solid #57c84b; border-color: transparent; }
+body .ppl-spin { border-top-color: #57c84b; }
+body .ppl-err { color: #ff8a5c; }
+body .ppl-box { border-radius: 14px; }
+body .ppl-btn, body .ppl-input { border-radius: 11px; }
+
+/* menu on landscape phones (844x390): all three cards on one screen,
+   side margins kept, nothing to scroll */
+@media (max-height: 500px) and (min-width: 561px) {
+  .pp-start {
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .pp-start-inner { gap: 10px; }
+  .pp-start-head { gap: 12px; padding-right: 124px; }
+  .pp-start-head .pp-icon { width: 38px; height: 38px; border-radius: 11px; }
+  .pp-start-title { font-size: 23px; }
+  .pp-start-lead { font-size: 12.5px; line-height: 1.35; margin-top: 2px; }
+  .pp-modes { grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .pp-mode { padding: 11px 13px; gap: 6px; }
+  .pp-mode-art { display: none; }
+  .pp-mode-title { font-size: 15.5px; }
+  .pp-mode-text { font-size: 12px; line-height: 1.38; }
+  .pp-mode .pp-seg { margin-top: 2px; }
+  .pp-seg button { min-height: 32px; font-size: 13px; }
+  .pp-mode .pp-btn { min-height: 40px; font-size: 14.5px; }
+  .pp-start-foot { font-size: 12px; min-height: 14px; }
+}
+
+/* 2 players portrait: double armour fits between the two FIRE buttons
+   (narrower panel, slightly smaller/raised FIREs), no overlap */
+@media (orientation: portrait) and (max-width: 640px) {
+  body.duo-mode #armor-panel {
+    width: min(176px, 44vw);
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    padding: 7px 11px 9px;
+  }
+  body.duo-mode .armor-lbl { font-size: 9.5px; letter-spacing: .12em; }
+  #touch.duo .fire-btn {
+    width: 72px; height: 72px; font-size: 14px;
+    bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  #touch.duo #fire-p1 { left: calc(18px + env(safe-area-inset-left)); }
+  #touch.duo #fire-p2 { right: calc(18px + env(safe-area-inset-right)); }
 }
