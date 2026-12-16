@@ -708,6 +708,10 @@
     });
     net.probe('p0', function () { return drawPos(0); });
     net.probe('p1', function () { return drawPos(1); });
+    net.probe('p0a', function () { return tanks[0] ? tanks[0].a : null; });
+    net.probe('p1a', function () { return tanks[1] ? tanks[1].a : null; });
+    net.probe('p0t', function () { return tanks[0] ? tanks[0].ta : null; });
+    net.probe('p1t', function () { return tanks[1] ? tanks[1].ta : null; });
     net.probe('ball', function () {
       var s = shells[0] || predShells[0];
       return s ? [s.x, s.y] : drawPos(1);
@@ -1120,9 +1124,10 @@
     stickEl.addEventListener('pointercancel', endStick);
     fireEl.addEventListener('pointerdown', function (e) {
       e.preventDefault(); fireEl.blur();
+      try { fireEl.setPointerCapture(e.pointerId); } catch (err) {}
       sticks[i].fire = true;
     });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
+    ['pointerup', 'pointercancel'].forEach(function (ev) {
       fireEl.addEventListener(ev, function () { sticks[i].fire = false; });
     });
   }

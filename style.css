@@ -40,7 +40,11 @@ html[data-theme="dark"] #ping[data-level="bad"] { color: #f87171; }
     padding: 2px calc(24px + env(safe-area-inset-right)) calc(26px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
   }
   #touch.solo #pad-p2 { display: none; }
-  #touch.solo { justify-content: space-between; }
+  /* solo/online: stick under the left thumb, Fire under the right thumb,
+     so driving and shooting at the same time is comfortable */
+  #touch.solo #pad-p1 { flex: 1; justify-content: space-between; }
+  #touch.solo .stick { width: 112px; height: 112px; }
+  #touch.solo .fire-btn { min-width: 92px; height: 76px; border-radius: 22px; font-size: 19px; }
 }
 .pad { display: flex; align-items: center; gap: 12px; }
 .pad-label { font-size: 12px; font-weight: 800; color: var(--pp-text-2); }
@@ -89,6 +93,8 @@ html[data-theme="dark"] #ping[data-level="bad"] { color: #f87171; }
     pointer-events: none;
   }
   #touch .pad { pointer-events: auto; }
-  .stick { width: 78px; height: 78px; }
-  .fire-btn { min-width: 60px; height: 54px; }
+  .stick { width: 84px; height: 84px; }
+  .fire-btn { min-width: 68px; height: 60px; }
+  #touch.solo .stick { width: 92px; height: 92px; }
+  #touch.solo .fire-btn { min-width: 84px; height: 68px; }
 }
