@@ -141,8 +141,11 @@
     const pingEl = o.pingEl || null;
     function drawPing() {
       const s = net.stats();
-      const txt = rtt == null ? 'Ping …' : `Ping ${s.rtt} ms · ${s.direct ? 'direct' : 'relay'}`;
+      /* short on-screen ping ("40 ms", dot coloured by level in CSS);
+         direct/relay stays in the title and the net debug box */
+      const txt = rtt == null ? '… ms' : `${s.rtt} ms`;
       if (pingEl.textContent !== txt) pingEl.textContent = txt;
+      pingEl.title = `Ping ${s.rtt} ms · ${s.direct ? 'direct' : 'relay'}`;
       pingEl.dataset.level = s.rtt <= 100 ? 'good' : s.rtt <= 200 ? 'ok' : 'bad';
     }
     let box = null;
@@ -165,11 +168,8 @@
     }
     addEventListener('keydown', onKey, true);
     if (/[?&]netdebug\b/.test(location.search)) toggleBox();
-    if (pingEl) {
-      let hold = null;
-      pingEl.addEventListener('pointerdown', () => { hold = setTimeout(toggleBox, 3000); });
-      ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => pingEl.addEventListener(t, () => clearTimeout(hold)));
-    }
+    /* no long-press on the ping: it must never intercept joystick
+       touches. Net debug stays on Ctrl+Alt+Shift+N and ?netdebug. */
     global.__pewplayNetStats = () => net.stats();   // per lag-test.cjs
     return net;
   }

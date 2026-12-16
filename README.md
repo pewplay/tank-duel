@@ -13,8 +13,8 @@ Drive with the arrow keys or W A S D: up and down move, left and right rotate th
 | ↑ ↓ / W S | Drive forwards or backwards |
 | ← → / A D | Rotate the tank |
 | Mouse + click / Space | Aim the turret and fire |
-| Stick + Fire button | Drive and shoot on touch screens |
-| 2 players: W A S D + F · arrows + Enter | Player 1 and Player 2 drive and fire |
+| Touch: left stick + hold FIRE | Drive; the turret auto-aims and fires (drag the right side to aim by hand) |
+| 2 players: W A S D + F · arrows + Enter, or two sticks + FIRE each | Player 1 and Player 2 drive and fire; on touch each FIRE auto-aims |
 | Esc / P | Pause |
 
 ## Run it locally

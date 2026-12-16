@@ -193,7 +193,9 @@
     mapIdx = mapOverride != null && MAPS[mapOverride] ? mapOverride : (round - 1) % MAPS.length;
     grid = MAPS[mapIdx].map(function (r) { return r.split(''); });
     var y0 = spawnY ? spawnY[0] : 7.5 + (rng() < 0.5 ? 0 : 1);
-    var y1 = spawnY ? spawnY[1] : 7.5 + (rng() < 0.5 ? 0 : 1);
+    /* rotationally symmetric spawn: (1.5, y0) mirrors to (GW-1.5, GH-y0),
+       so neither side gets a better row */
+    var y1 = spawnY ? spawnY[1] : GH - y0;
     cam.init = false;
     aimSticks.forEach(function (st) { st.ang = null; });
     tanks = [makeTank(0, y0), makeTank(1, y1)];
@@ -834,7 +836,12 @@
       var a = drawPos(0), b = drawPos(1);
       tx = (a[0] + b[0]) / 2; ty = (a[1] + b[1]) / 2;
       var fit = Math.min(geo.w / (Math.abs(a[0] - b[0]) + 6), geo.h / (Math.abs(a[1] - b[1]) + 5));
-      tc = clamp(Math.min(base * 1.1, fit), 26, base * 1.1);
+      /* portrait duo: fitting both spawns (21 cells apart) across a phone
+         width would shrink the tanks to ~15px. Keep a sensible minimum
+         tile (~11 cells across) and mark off-screen tanks at the edge
+         instead; both come into view as they close in. */
+      var minTile = geo.h > geo.w ? clamp(geo.w / 11, 30, 40) : 26;
+      tc = clamp(Math.min(base * 1.1, fit), minTile, base * 1.1);
     } else {
       var me = tanks[myTankIdx()], pos = drawPos(me.i);
       tx = pos[0] + Math.cos(me.ta) * 1.15 + (me.vx || 0) * 0.22;
@@ -1060,6 +1067,29 @@
       }
     }
     tanks.forEach(function (t) { if (t.hp > 0) drawTank(t, drawPos(t.i)); });
+    /* duo: a tank outside the camera view gets a coloured edge marker
+       pointing its way (portrait zoom cannot frame both spawns) */
+    if (mode === 'duo') {
+      tanks.forEach(function (t) {
+        if (t.hp <= 0) return;
+        var pos = drawPos(t.i);
+        var sx = x0 + pos[0] * c, sy = y0 + pos[1] * c;
+        if (sx > -c * 0.4 && sx < geo.w + c * 0.4 && sy > -c * 0.4 && sy < geo.h + c * 0.4) return;
+        var mx = clamp(sx, 26, geo.w - 26), my = clamp(sy, 26, geo.h - 26);
+        var ang = Math.atan2(sy - my, sx - mx);
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.fillStyle = 'rgba(8,14,10,.68)';
+        ctx.beginPath(); ctx.arc(0, 0, 16, 0, 7); ctx.fill();
+        ctx.rotate(ang);
+        ctx.fillStyle = COL[t.i];
+        ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(13, 0); ctx.lineTo(-8, -9); ctx.lineTo(-8, 9); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+      });
+    }
     shells.concat(predShells).forEach(function (sh) {
       ctx.strokeStyle = 'rgba(255,210,122,.75)';
       ctx.lineWidth = Math.max(2, c * 0.05);
@@ -1086,7 +1116,8 @@
     /* centre messages */
     if (phase === 'count') {
       banner('Round ' + round,
-        mode === 'duo' ? 'Player 1 W A S D + F · Player 2 arrows + Enter'
+        mode === 'duo' && touchUI ? 'Each driver: stick to drive · hold FIRE to shoot'
+          : mode === 'duo' ? 'Player 1 W A S D + F · Player 2 arrows + Enter'
           : touchUI ? 'Left stick drives · hold FIRE to shoot'
           : 'Drive with arrows or W A S D, aim with the mouse');
     } else if (phase === 'roundover' && msg) {
@@ -1263,6 +1294,7 @@
     stageEl.classList.remove('hidden');
     touchEl.classList.remove('hidden');
     touchEl.classList.toggle('duo', mode === 'duo');
+    document.body.classList.toggle('duo-mode', mode === 'duo');
     $('fire-p2').classList.toggle('hidden', mode !== 'duo');
     $('armor-row-1').classList.toggle('hidden', mode !== 'duo');
     $('armor-lbl-0').textContent = mode === 'duo' ? 'PLAYER 1' : 'ARMOR';
@@ -1304,6 +1336,7 @@
     hudEl.classList.add('hidden');
     stageEl.classList.add('hidden');
     touchEl.classList.add('hidden');
+    document.body.classList.remove('duo-mode');
     startEl.classList.remove('hidden');
     $('btn-pause').classList.add('hidden');
     updateRecord();
@@ -1328,25 +1361,44 @@
   }
   $('btn-pause').addEventListener('click', function () { this.blur(); togglePause(); });
   var fsBtn = $('btn-fullscreen');
+  /* Safari on iPhone has no element fullscreen: hide the red button
+     there instead of leaving a dead control. webkit-prefixed calls
+     cover iPad Safari. If a request is refused (e.g. an iframe without
+     allowfullscreen) the button hides itself, with no console error. */
+  function fsElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+  function fsSupported() {
+    var el = document.documentElement;
+    return !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) &&
+              (el.requestFullscreen || el.webkitRequestFullscreen));
+  }
+  var lastFsExit = -1000;
   function syncFullscreen() {
-    var on = !!document.fullscreenElement;
+    var on = !!fsElement();
+    if (!on) lastFsExit = performance.now();
     document.body.classList.toggle('is-fullscreen', on);
     fsBtn.setAttribute('aria-label', on ? 'Exit fullscreen' : 'Enter fullscreen');
     setTimeout(resize, 60);
   }
+  if (!fsSupported()) fsBtn.classList.add('hidden');
   fsBtn.addEventListener('click', function () {
     this.blur();
     try {
-      if (document.fullscreenElement) {
-        var out = document.exitFullscreen();
-        if (out && out.catch) out.catch(function () {});
-      } else {
-        var into = document.documentElement.requestFullscreen();
-        if (into && into.catch) into.catch(function () {});
+      var p;
+      if (fsElement()) {
+        p = document.exitFullscreen ? document.exitFullscreen()
+          : document.webkitExitFullscreen && document.webkitExitFullscreen();
+      } else if (document.documentElement.requestFullscreen) {
+        p = document.documentElement.requestFullscreen();
+      } else if (document.documentElement.webkitRequestFullscreen) {
+        p = document.documentElement.webkitRequestFullscreen();
       }
-    } catch (e) { /* fullscreen unavailable: the game keeps running */ }
+      if (p && p.catch) p.catch(function () { fsBtn.classList.add('hidden'); });
+    } catch (e) { fsBtn.classList.add('hidden'); }
   });
   document.addEventListener('fullscreenchange', syncFullscreen);
+  document.addEventListener('webkitfullscreenchange', syncFullscreen);
   var hiddenAt = 0;
   document.addEventListener('visibilitychange', function () {
     if (document.hidden && mode && mode !== 'online' && phase === 'run' && !paused) togglePause();
@@ -1385,6 +1437,11 @@
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     setTouchUI(false);
     if (e.code === 'Escape' || e.code === 'KeyP') {
+      /* Esc while fullscreen only leaves fullscreen (the browser does
+         it); it must not also pause. Same for an Esc delivered just
+         after the fullscreen exit. */
+      if (e.code === 'Escape' &&
+          (fsElement() || performance.now() - lastFsExit < 350)) return;
       if (mode && phase !== 'menu') { e.preventDefault(); togglePause(); }
       return;
     }
