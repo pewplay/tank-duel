@@ -3,7 +3,7 @@
   "title": "Tank Duel",
   "description": "Drive a tank through large walled arenas with a zoom camera that follows you, bounce shells off walls and blast the rival tank, solo or against a friend online. Free browser game.",
   "about": "Tank Duel is a top-down action game of armoured duels in large arenas of stone walls and wooden crates, with a zoom camera that follows your tank and a minimap to track the rival. Your green tank starts on one side, the rust-red rival on the other, and each tank can take three hits, shown by the pips above it. Destroy the rival to win the round; the first to win three rounds takes the duel.\n\nShells travel fast and bounce once off stone walls before exploding, which opens up clever bank shots around corners and makes careless shooting dangerous for yourself as well: after the bounce, your own shell can hurt you. Wooden crates block shells but break when hit, so cover does not last forever.\n\nThe arenas change from round to round: a grassy field with central bunkers, a cross of stone walls, and a maze of pillars. Play against a rookie opponent that aims slowly, a veteran that hunts you through the maze, or an ace that fires with deadly precision — or duel a friend on the same screen, or online with a code or a quick match.",
-  "howToPlay": "Drive with the arrow keys or W A S D: up and down move, left and right rotate the tank. Aim the turret with the mouse and click to fire, or press Space to fire straight ahead. On phones, touch the left half of the screen and drag — a joystick appears under your thumb — and hold the round Fire button to shoot; the red button at the top right enters and leaves fullscreen. In 2 players, Player 1 uses W A S D with F to fire and Q/E for the turret, Player 2 uses the arrow keys with Enter to fire and comma/period for the turret.",
+  "howToPlay": "Drive with the arrow keys or W A S D: up and down move, left and right rotate the tank. Aim the turret with the mouse and click to fire, or press Space to fire straight ahead. On phones, touch the left half of the screen and drag — a joystick appears under your thumb — and simply hold the round Fire button: the turret aims at the rival by itself and fires when lined up; the red button at the top right enters and leaves fullscreen. In 2 players, Player 1 uses W A S D with F to fire and Q/E for the turret, Player 2 uses the arrow keys with Enter to fire and comma/period for the turret.",
   "controls": [
     {
       "input": "↑ ↓ / W S",
@@ -19,7 +19,7 @@
     },
     {
       "input": "Touch left + Fire button",
-      "action": "Floating joystick appears under your thumb; hold Fire to shoot"
+      "action": "Floating joystick appears under your thumb; hold Fire and the turret auto-aims and shoots"
     },
     {
       "input": "2 players: W A S D + F · arrows + Enter",

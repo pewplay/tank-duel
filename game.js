@@ -17,7 +17,9 @@
  * sound top-right, minimap under them, armour bottom-centre, tiny
  * translucent ping bottom-left online only), a floating Brawl-Stars
  * style joystick that appears where the thumb lands, and a round
- * FIRE button raised off the bottom edge. The fullscreen button lives
+ * FIRE button raised off the bottom edge. On touch, simply holding
+ * FIRE auto-aims the turret at the rival and fires when aligned;
+ * dragging on the right (or on FIRE) is optional manual aim. The fullscreen button lives
  * inside the game, so leaving fullscreen always works even though
  * the site bar is gone. Online the host sends the map index in the
  * setup event and in the state stream; both clients must run this
@@ -134,9 +136,33 @@
    * ang stays after release so the turret keeps its heading and the
    * move stick never forces it. Index = local player slot, like sticks. */
   var aimSticks = [
-    { on: false, id: null, cx: 0, cy: 0, dx: 0, dy: 0, ang: null, fromFire: false, t0: 0 },
-    { on: false, id: null, cx: 0, cy: 0, dx: 0, dy: 0, ang: null, fromFire: false, t0: 0 }
+    { on: false, id: null, cx: 0, cy: 0, dx: 0, dy: 0, mx: 0, my: 0, sx: 0, sy: 0, ang: null, fromFire: false, t0: 0 },
+    { on: false, id: null, cx: 0, cy: 0, dx: 0, dy: 0, mx: 0, my: 0, sx: 0, sy: 0, ang: null, fromFire: false, t0: 0 }
   ];
+  /* Touch shooting is one gesture: hold FIRE and the turret turns to
+   * the rival by itself, firing once aligned. A real drag (not just
+   * landing off-centre on the button) is manual aim and wins while
+   * it lasts; releasing it hands control back to the auto-aim. */
+  function manualAimActive(i) {
+    var st = aimSticks[i];
+    return !!(st && st.on && Math.hypot(st.mx, st.my) > 18);
+  }
+  function autoAimActive(i) {
+    return !!(touchUI && sticks[i] && sticks[i].fire && !manualAimActive(i));
+  }
+  function autoAimTarget(t) {
+    var enemy = tanks[1 - t.i];
+    if (!enemy) return null;
+    var pos = mode === 'online' && room && !room.isHost && enemy.i === 0
+      ? drawPos(0) : [enemy.x, enemy.y];
+    var dist = Math.hypot(pos[0] - t.x, pos[1] - t.y);
+    /* a touch of lead so a moving rival can actually be hit */
+    var lead = Math.min(0.45, dist / 7) * 0.85;
+    var tx = pos[0] + (enemy.vx || 0) * lead;
+    var ty = pos[1] + (enemy.vy || 0) * lead;
+    return { enemy: enemy, x: pos[0], y: pos[1], dist: dist,
+             ang: Math.atan2(ty - t.y, tx - t.x) };
+  }
   /* touch controls only for touch/coarse pointers; a mouse hides them */
   var touchUI = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   function setTouchUI(on) {
@@ -227,6 +253,7 @@
     t.cd = t.cdTime;
     t.recoil = 0.15;
     spawnShell(t, t.ta);
+    if (mode === 'duo' || t.i === 0) hideAimHint();
     if (mode !== 'sim') sndFire();
     return true;
   }
@@ -299,7 +326,10 @@
       inp.stick = true; inp.sx = st.dx; inp.sy = st.dy;
     }
     if (st.fire) inp.fire = true;
-    if (aimSticks[i].ang != null) inp.taTouch = aimSticks[i].ang;
+    if (autoAimActive(i)) {
+      inp.autoAim = true;
+      aimSticks[i].ang = null;   // auto-aim owns the turret while FIRE is held
+    } else if (aimSticks[i].ang != null) inp.taTouch = aimSticks[i].ang;
     if (mode === 'duo') {
       if (i === 0) {
         if (keys.KeyW) inp.mv = 1;
@@ -343,7 +373,17 @@
     t.a += da;
     t.vx = 0; t.vy = 0;
     drive(t, mv * 2.6 * dt, dt);
-    if (inp.taTouch != null && isFinite(inp.taTouch)) {
+    if (inp.autoAim) {
+      var tgt = autoAimTarget(t);
+      if (tgt) {
+        /* fast but visibly turning: 7 rad/s, fire only once aligned.
+         * The rival is tracked even behind a wall or off-screen, so
+         * holding FIRE always does the same predictable thing. */
+        var ad = angDiff(t.ta, tgt.ang);
+        t.ta += clamp(ad, -7 * dt, 7 * dt);
+        inp.autoAligned = Math.abs(angDiff(t.ta, tgt.ang)) < 0.09;
+      } else inp.autoAligned = false;
+    } else if (inp.taTouch != null && isFinite(inp.taTouch)) {
       t.ta = inp.taTouch;         // touch aim stick: exact turret heading
     } else if (mode === 'duo') {
       t.ta += da + (inp.turret || 0) * 3 * dt;
@@ -501,7 +541,7 @@
       if (t.hp > 0) {
         var inp = localInput(0);
         applyInput(t, inp, dt);
-        if (inp.fire) guestFire();
+        if (inp.fire && inp.autoAligned !== false) guestFire();
       }
       stepShells(dt, false);
       stepPredShells(dt);
@@ -511,14 +551,14 @@
     if (tanks[0].hp > 0) {
       var in0 = localInput(0);
       applyInput(tanks[0], in0, dt);
-      if (in0.fire) tryFire(tanks[0]);
+      if (in0.fire && in0.autoAligned !== false) tryFire(tanks[0]);
     }
     if (tanks[1].hp > 0) {
       if (mode === 'cpu') brain(tanks[1], tanks[0], dt, level);
       else if (mode === 'duo') {
         var in1 = localInput(1);
         applyInput(tanks[1], in1, dt);
-        if (in1.fire) tryFire(tanks[1]);
+        if (in1.fire && in1.autoAligned !== false) tryFire(tanks[1]);
       } else if (mode === 'online' && guestInp) {
         applyInput(tanks[1], guestInp, dt);
       }
@@ -599,8 +639,10 @@
       inp: {
         mv: inp.mv, rot: inp.rot, stick: inp.stick,
         sx: Math.round(inp.sx), sy: Math.round(inp.sy),
+        /* manual angle while dragging; otherwise the predicted turret
+         * angle, which is exactly where the auto-aim has turned it */
         ta: t ? r3(aimSticks[0].ang != null ? aimSticks[0].ang
-          : aim ? Math.atan2(aim.y - t.y, aim.x - t.x) : t.ta) : 0
+          : aim && !inp.autoAim ? Math.atan2(aim.y - t.y, aim.x - t.x) : t.ta) : 0
       }
     };
   }
@@ -615,6 +657,7 @@
       bounces: 1, owner: 1, life: 3, age: 0
     });
     sndFire();
+    hideAimHint();
     if (net) net.event('fire', { k: 'fire', ta: r3(t.ta), rid: rid });
   }
   function guestApplyState(p, age) {
@@ -970,9 +1013,42 @@
         }
       }
     }
-    /* aim dots for the mouse turret */
+    /* auto-aim lock: dotted line from the barrel + reticle on the
+     * rival while FIRE is held, so it is obvious where it will shoot */
+    if (phase === 'run') {
+      (mode === 'duo' ? [0, 1] : [0]).forEach(function (slot) {
+        if (!autoAimActive(slot)) return;
+        var ti = mode === 'duo' ? slot : myTankIdx();
+        var me = tanks[ti];
+        if (!me || me.hp <= 0) return;
+        var tgt = autoAimTarget(me);
+        if (!tgt || tgt.enemy.hp <= 0) return;
+        var mp2 = drawPos(ti);
+        ctx.fillStyle = 'rgba(255,176,46,.85)';
+        var reach = Math.min(tgt.dist - 0.55, 4.2);
+        for (var dd = 0.85; dd < reach; dd += 0.34) {
+          ctx.beginPath();
+          ctx.arc(x0 + (mp2[0] + Math.cos(me.ta) * dd) * c,
+                  y0 + (mp2[1] + Math.sin(me.ta) * dd) * c,
+                  Math.max(1.8, c * 0.04), 0, 7);
+          ctx.fill();
+        }
+        var ep = drawPos(tgt.enemy.i);
+        var ex = x0 + ep[0] * c, ey = y0 + ep[1] * c, er = c * 0.52;
+        ctx.strokeStyle = 'rgba(255,176,46,.95)';
+        ctx.lineWidth = Math.max(2, c * 0.035);
+        ctx.beginPath(); ctx.arc(ex, ey, er, 0, 7); ctx.stroke();
+        ctx.beginPath();
+        [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(function (v) {
+          ctx.moveTo(ex + v[0] * er * 0.72, ey + v[1] * er * 0.72);
+          ctx.lineTo(ex + v[0] * er * 1.18, ey + v[1] * er * 1.18);
+        });
+        ctx.stroke();
+      });
+    }
+    /* aim dots for the mouse / manual turret */
     var myIdx = myTankIdx();
-    if ((aim || aimSticks[0].ang != null) && mode !== 'duo' && phase === 'run' && tanks[myIdx] && tanks[myIdx].hp > 0) {
+    if (!autoAimActive(0) && (aim || aimSticks[0].ang != null) && mode !== 'duo' && phase === 'run' && tanks[myIdx] && tanks[myIdx].hp > 0) {
       var mp = drawPos(myIdx), mt = tanks[myIdx];
       ctx.fillStyle = 'rgba(255,255,255,.55)';
       for (var k = 1; k <= 3; k++) {
@@ -1010,7 +1086,7 @@
     if (phase === 'count') {
       banner('Round ' + round,
         mode === 'duo' ? 'Player 1 W A S D + F · Player 2 arrows + Enter'
-          : touchUI ? 'Left stick drives · drag on the right to aim the turret'
+          : touchUI ? 'Left stick drives · hold FIRE to shoot'
           : 'Drive with arrows or W A S D, aim with the mouse');
     } else if (phase === 'roundover' && msg) {
       banner(msg, msgSub);
@@ -1203,8 +1279,8 @@
     var hint = $('aim-hint');
     if (!hint) return;
     hint.textContent = mode === 'duo'
-      ? 'Drag on FIRE to aim your turret'
-      : 'Drag on the right to aim the turret · hold FIRE to shoot';
+      ? 'Hold your FIRE to shoot'
+      : 'Hold FIRE to shoot';
     hint.classList.toggle('hidden', !touchUI);
     clearTimeout(aimHintTimer);
     aimHintTimer = setTimeout(function () { hint.classList.add('hidden'); }, 5000);
@@ -1280,10 +1356,14 @@
   window.addEventListener('pagehide', function () { if (room) { try { room.leave(); } catch (e) {} } });
 
   /* ---------- input devices ---------- */
-  function fireNow(i) {
+  function fireNow(i, force) {
     if (!mode || paused || phase !== 'run') return;
     var t = tanks[i];
     if (!t || t.hp <= 0) return;
+    if (!force && autoAimActive(mode === 'duo' ? i : 0)) {
+      var tgt = autoAimTarget(t);
+      if (!tgt || Math.abs(angDiff(t.ta, tgt.ang)) >= 0.09) return;
+    }
     if (mode === 'online' && room && !room.isHost) {
       if (i === 1) {
         if (aimSticks[0].ang != null) t.ta = aimSticks[0].ang;
@@ -1376,11 +1456,15 @@
     st.on = true; st.id = e.pointerId; st.fromFire = !!fromFire;
     st.cx = cx != null ? cx : e.clientX;
     st.cy = cy != null ? cy : e.clientY;
+    st.sx = e.clientX; st.sy = e.clientY;
+    st.mx = 0; st.my = 0;
     st.dx = e.clientX - st.cx; st.dy = e.clientY - st.cy;
     st.t0 = performance.now();
     aimEls[i].style.left = st.cx + 'px';
     aimEls[i].style.top = st.cy + 'px';
-    aimEls[i].classList.add('on');
+    /* on FIRE the ring only appears once you actually drag to aim;
+     * a plain hold is auto-aim and needs no extra circle */
+    aimEls[i].classList.toggle('on', !st.fromFire);
     setAimKnob(i, 0, 0);
     if (mode !== 'duo') { aim = null; mouseScreen = null; }
     moveAim(i, e);
@@ -1392,7 +1476,9 @@
     var m = Math.hypot(dx, dy), max = 52;
     if (m > max) { dx = dx / m * max; dy = dy / m * max; }
     st.dx = dx; st.dy = dy;
-    if (m > 14) {
+    st.mx = e.clientX - st.sx; st.my = e.clientY - st.sy;
+    if (st.fromFire) aimEls[i].classList.toggle('on', manualAimActive(i));
+    if (manualAimActive(i) && m > 8) {
       st.ang = Math.atan2(dy, dx);
       hideAimHint();
       /* react in the same frame, not only on the next sim step */
@@ -1407,7 +1493,7 @@
     if (!st.on || (e && e.pointerId !== st.id)) return;
     var quickTap = !st.fromFire && e && performance.now() - st.t0 < 300 &&
       Math.hypot(st.dx, st.dy) <= 14 && mode !== 'duo' && phase === 'run' && !paused;
-    st.on = false; st.id = null; st.fromFire = false;
+    st.on = false; st.id = null; st.fromFire = false; st.mx = st.my = 0;
     aimEls[i].classList.remove('on');
     setAimKnob(i, 0, 0);
     if (quickTap) {
@@ -1416,7 +1502,7 @@
       if (t && t.hp > 0) {
         st.ang = Math.atan2(cell.y - t.y, cell.x - t.x);
         t.ta = st.ang;
-        fireNow(myTankIdx());
+        fireNow(myTankIdx(), true);
       }
     }
   }
@@ -1453,14 +1539,15 @@
     if (mode === 'duo') {
       var pl = e.clientX < window.innerWidth / 2 ? 0 : 1;
       if (!sticks[pl].on) startStick(pl, e);
-      else if (!aimSticks[pl].on) {
+      else if (!aimSticks[pl].on || (aimSticks[pl].fromFire && !manualAimActive(pl))) {
         startAim(pl, e, false);
         try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       }
     } else if (e.clientX < window.innerWidth / 2) {
       startStick(0, e);
-    } else if (!aimSticks[0].on) {
-      /* right half: floating aim stick rotates the turret */
+    } else if (!aimSticks[0].on || (aimSticks[0].fromFire && !manualAimActive(0))) {
+      /* right half: floating aim stick rotates the turret; it can take
+       * over from a plain FIRE hold, which is only auto-aiming */
       startAim(0, e, false);
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     }
@@ -1481,18 +1568,32 @@
       e.preventDefault(); fireEl.blur();
       try { fireEl.setPointerCapture(e.pointerId); } catch (err) {}
       sticks[i].fire = true;
+      sticks[i].fireId = e.pointerId;
+      sticks[i].fireX = e.clientX; sticks[i].fireY = e.clientY;
       fireEl.classList.add('held');
-      /* dragging from FIRE rotates the turret, holding keeps firing */
+      /* holding FIRE auto-aims and fires when aligned; dragging
+       * from FIRE takes over with manual aim while you drag */
       var r = fireEl.getBoundingClientRect();
       if (!aimSticks[i].on) startAim(i, e, true, r.left + r.width / 2, r.top + r.height / 2);
       if (mode && !paused && phase === 'run') {
         fireNow(mode === 'duo' ? i : myTankIdx());
       }
     });
-    fireEl.addEventListener('pointermove', function (e) { moveAim(i, e); });
+    fireEl.addEventListener('pointermove', function (e) {
+      if (aimSticks[i].on) { moveAim(i, e); return; }
+      /* manual aim was taken over by another finger and released:
+       * dragging this FIRE thumb can still take manual aim back */
+      if (sticks[i].fire && e.pointerId === sticks[i].fireId &&
+          Math.hypot(e.clientX - sticks[i].fireX, e.clientY - sticks[i].fireY) > 18) {
+        var r = fireEl.getBoundingClientRect();
+        startAim(i, e, true, r.left + r.width / 2, r.top + r.height / 2);
+        aimSticks[i].sx = sticks[i].fireX; aimSticks[i].sy = sticks[i].fireY;
+        moveAim(i, e);
+      }
+    });
     ['pointerup', 'pointercancel'].forEach(function (ev) {
       fireEl.addEventListener(ev, function (e) {
-        sticks[i].fire = false;
+        sticks[i].fire = false; sticks[i].fireId = null;
         fireEl.classList.remove('held');
         endAim(i, e);
       });
@@ -1578,7 +1679,9 @@
         online: mode === 'online' ? { host: !!(room && room.isHost) } : null,
         touchUI: touchUI,
         aimAng: aimSticks.map(function (s) { return s.ang; }),
-        sticksFire: sticks.map(function (s) { return s.fire; })
+        sticksFire: sticks.map(function (s) { return s.fire; }),
+        autoAim: [autoAimActive(0), autoAimActive(1)],
+        manualAim: [manualAimActive(0), manualAimActive(1)]
       };
     },
     arrange: arrange,
