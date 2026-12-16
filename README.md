@@ -6,7 +6,7 @@ Drive a tank through walled arenas, bounce shells off walls and blast the rival 
 
 ## How to play
 
-Drive with the arrow keys or W A S D: up and down move, left and right rotate the tank. Aim the turret with the mouse and click to fire, or press Space to fire straight ahead. On phones, use the stick and the Fire button, or tap the arena to shoot at that spot. In 2 players, Player 1 uses W A S D with F to fire and Q/E for the turret, Player 2 uses the arrow keys with Enter to fire and comma/period for the turret.
+Drive with the arrow keys or W A S D: up and down move, left and right rotate the tank. Aim the turret with the mouse and click to fire, or press Space to fire straight ahead. On phones, touch the left half of the screen and drag — a joystick appears under your thumb — and hold the round Fire button to shoot, or tap the right side of the arena to shoot at that spot. The camera zooms and follows your tank; the red button at the top right enters and leaves fullscreen. In 2 players, Player 1 uses W A S D with F to fire and Q/E for the turret, Player 2 uses the arrow keys with Enter to fire and comma/period for the turret.
 
 | Input | Action |
 |---|---|
