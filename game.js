@@ -827,7 +827,8 @@
   function myTankIdx() { return mode === 'online' && room && !room.isHost ? 1 : 0; }
   function updateCamera(dt) {
     if (!grid || !tanks.length) return;
-    var base = Math.max(34, geo.h / 7.8);
+    /* portrait: also cap by width, or the view is only ~4 cells wide */
+    var base = Math.max(34, Math.min(geo.h / 7.8, geo.w / 6.2));
     var tx, ty, tc = base;
     if (mode === 'duo' && tanks[0] && tanks[1]) {
       var a = drawPos(0), b = drawPos(1);
